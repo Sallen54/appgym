@@ -48,6 +48,15 @@ import com.alejandro.appgym.ui.theme.Control
 import com.alejandro.appgym.ui.theme.TextPrimary
 import com.alejandro.appgym.ui.theme.TextSecondary
 import com.alejandro.appgym.ui.theme.TextTertiary
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.alejandro.appgym.data.WorkoutSession
+import com.alejandro.appgym.ui.theme.Danger
+import com.alejandro.appgym.ui.theme.Pill
+import com.alejandro.appgym.ui.theme.Surface2
 import com.alejandro.appgym.util.durationText
 import com.alejandro.appgym.util.epochDayToDate
 import com.alejandro.appgym.util.longText
@@ -56,8 +65,14 @@ import com.alejandro.appgym.util.volumeShort
 @Composable
 fun HistoryScreen(vm: GymViewModel, nav: NavHostController) {
 
-    val sessions by vm.sessions.collectAsStateWithLifecycle()
+    val todas by vm.sessions.collectAsStateWithLifecycle()
     val allSets by vm.allSets.collectAsStateWithLifecycle()
+    var borrando by remember { mutableStateOf<WorkoutSession?>(null) }
+
+    // Los días que se abrieron sin llegar a entrenar (poner la hora, mirar la rutina)
+    // salían como "0 ejercicios · 0 series". Los de descanso sí se enseñan.
+    val conSeries = allSets.map { it.sessionId }.toSet()
+    val sessions = todas.filter { it.restDay || it.id in conSeries }
 
     Column(
         Modifier
@@ -71,7 +86,6 @@ fun HistoryScreen(vm: GymViewModel, nav: NavHostController) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Atrás", { nav.popBackStack() }, size = 40)
-            Spacer(Modifier.width(4.dp))
             Spacer(Modifier.width(12.dp))
             Text(
                 "Historial",
@@ -104,7 +118,7 @@ fun HistoryScreen(vm: GymViewModel, nav: NavHostController) {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     epochDayToDate(session.date).longText(),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = TextTertiary
                                 )
                                 Spacer(Modifier.height(4.dp))
@@ -116,9 +130,7 @@ fun HistoryScreen(vm: GymViewModel, nav: NavHostController) {
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            BorrarIcono {
-                                vm.deleteSession(session.id)
-                            }
+                            BorrarIcono { borrando = session }
                         }
 
                         Spacer(Modifier.height(8.dp))
@@ -160,15 +172,58 @@ fun HistoryScreen(vm: GymViewModel, nav: NavHostController) {
             }
         }
     }
+
+    borrando?.let { sesion ->
+        DialogoBorrarSesion(
+            sesion = sesion,
+            onDismiss = { borrando = null },
+            onBorrar = {
+                borrando = null
+                vm.deleteSession(sesion.id)
+            }
+        )
+    }
 }
 
+/** Papelera con una zona táctil de 40 dp: con 18 se tocaba sin querer al hacer scroll. */
 @Composable
 private fun BorrarIcono(onClick: () -> Unit) {
-    Icon(
-        Icons.Rounded.DeleteOutline, "Borrar sesión",
-        tint = TextTertiary,
-        modifier = Modifier
-            .size(18.dp)
-            .clickable(onClick = onClick)
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(Pill)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            Icons.Rounded.DeleteOutline, "Borrar sesión",
+            tint = TextTertiary,
+            modifier = Modifier.size(19.dp)
+        )
+    }
+}
+
+/** Borrar un entrenamiento entero no se puede deshacer: se pregunta antes. */
+@Composable
+private fun DialogoBorrarSesion(sesion: WorkoutSession, onDismiss: () -> Unit, onBorrar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Surface2,
+        shape = MaterialTheme.shapes.large,
+        title = { Text("Borrar entrenamiento", style = MaterialTheme.typography.titleLarge, color = TextPrimary) },
+        text = {
+            Text(
+                "Se borra «${sesion.title}» del ${epochDayToDate(sesion.date).longText()} con todas " +
+                    "sus series. No se puede deshacer.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = TextSecondary
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onBorrar) { Text("Borrar", color = Danger) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar", color = TextTertiary) }
+        }
     )
 }

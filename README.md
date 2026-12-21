@@ -27,9 +27,9 @@ esta semana y el porqué de cada cosa.
 **Rutinas** — plantillas tipo «Empuje», «Pierna»... con series, repeticiones, peso objetivo
 y descanso por ejercicio. Se cargan en la sesión del día con un toque.
 
-**Progreso** — tu perfil (nombre y altura), registro de peso corporal con gráfica de
-evolución, y las estadísticas de entrenamiento: volumen por semana, ejercicios más
-trabajados, récords personales e historial de sesiones.
+**Progreso** — tu perfil, el mapa de músculos (el cuerpo de frente y de espalda
+coloreado según las series de cada músculo, con lo que ha subido la fuerza de cada
+uno), registro de peso corporal con gráfica, volumen por semana, récords e historial.
 
 No hay login ni cuentas: todo vive en el móvil. La primera vez te pregunta el nombre,
 la altura, la edad y el peso (todo opcional) y si quieres empezar con un plan hecho o en
@@ -62,10 +62,11 @@ app/src/main/
 ## El plan cargado
 
 Si en la bienvenida eliges empezar con plan, se carga **Grasa y tono**
-(`data/SeedData.kt`): seis rutinas sin día fijo (Pecho y bíceps, Espalda y tríceps,
-Pierna y glúteo, Hombro y core, Cuerpo entero y Cardio). Cada día pulsas la que quieras
-y te sale qué hacer: series, rango de repeticiones y kilos sugeridos según lo que
-hiciste la última vez (`util/Progresion.kt`).
+(`data/SeedData.kt`): Torso A, Pierna A, Torso B y Pierna B, más Cuerpo entero y Cardio,
+sin días fijos. Cada día pulsas la que toca (la app marca la que más tiempo llevas sin
+hacer, que va alternando torso y pierna) y te sale qué hacer: series, repeticiones y
+kilos sugeridos según lo que hiciste la última vez (`util/Progresion.kt`). Yendo 4 días,
+cada músculo se trabaja dos veces por semana.
 
 Los consejos están dentro de la app, en **Rutinas → Consejos**: cómo funcionan los kilos sugeridos, cómo elegir cada día, comida y qué esperar. Los textos viven en `data/PlanGuide.kt`. Para cambiarlo, edita `SeedData.kt` y sube
 `VERSION`: la app sustituye las rutinas automáticas sin tocar las que hayas creado tú.
@@ -109,4 +110,5 @@ botón "Ver cómo se hace", que abre una búsqueda en YouTube.
 ## Créditos y licencias
 
 - Imágenes de ejercicios: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) — Unlicense (dominio público).
+- Dibujo del cuerpo del mapa de músculos: [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter) — MIT, incluida en `app/src/main/assets/LICENSE-body-highlighter.txt`.
 - Tipografía [Outfit](https://fonts.google.com/specimen/Outfit) — SIL Open Font License 1.1, incluida en `app/src/main/assets/OFL-Outfit.txt`.

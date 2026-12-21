@@ -54,6 +54,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.alejandro.appgym.GymViewModel
 import com.alejandro.appgym.data.ExerciseCatalog
+import com.alejandro.appgym.ui.theme.Danger
+import com.alejandro.appgym.data.BodyWeight
 import com.alejandro.appgym.data.SeedData
 import com.alejandro.appgym.ui.Routes
 import com.alejandro.appgym.ui.components.AccessCard
@@ -78,6 +80,7 @@ import com.alejandro.appgym.ui.theme.TextPrimary
 import com.alejandro.appgym.ui.theme.TextSecondary
 import com.alejandro.appgym.ui.theme.TextTertiary
 import com.alejandro.appgym.ui.theme.groupColor
+import com.alejandro.appgym.util.Musculos
 import com.alejandro.appgym.util.ReportBuilder
 import com.alejandro.appgym.util.ReportSharing
 import com.alejandro.appgym.util.distanceText
@@ -101,10 +104,23 @@ fun ProgressScreen(vm: GymViewModel, nav: NavHostController) {
 
     var showWeightDialog by remember { mutableStateOf(false) }
     var showProfileDialog by remember { mutableStateOf(false) }
+    var pesoABorrar by remember { mutableStateOf<BodyWeight?>(null) }
+    var diasMusculos by remember { mutableStateOf(7) }
 
     val doneSets = allSets.filter { it.done }
     val sessionDate = sessions.associate { it.id to it.date }
     val today = LocalDate.now()
+
+    // El cálculo recorre todas las series: solo se rehace si cambian o cambia el periodo.
+    // La fuerza se mide en las últimas 8 semanas: así, al volver tras un parón, no se
+    // compara con lo que levantabas hace meses.
+    val grupos = remember(allSets, sessions, diasMusculos) {
+        val hoy = LocalDate.now()
+        Musculos.resumen(
+            allSets, sessions.associate { it.id to it.date }, hoy, diasMusculos,
+            desde = hoy.minusWeeks(Musculos.SEMANAS_FUERZA)
+        )
+    }
 
     val actual = weights.lastOrNull()?.weight
     val inicial = weights.firstOrNull()?.weight
@@ -155,6 +171,14 @@ fun ProgressScreen(vm: GymViewModel, nav: NavHostController) {
                 onEditar = { showProfileDialog = true }
             )
         }
+
+        /* ---------------- Tus músculos ---------------- */
+        item {
+            SectionTitle("Tus músculos") {
+                SelectorPeriodo(diasMusculos) { diasMusculos = it }
+            }
+        }
+        item { TarjetaMusculos(grupos, diasMusculos) }
 
         /* ---------------- Tres cifras ---------------- */
         if (sessions.isNotEmpty()) {
@@ -299,14 +323,22 @@ fun ProgressScreen(vm: GymViewModel, nav: NavHostController) {
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary
                             )
-                            Spacer(Modifier.width(10.dp))
-                            Icon(
-                                Icons.Rounded.Close, "Borrar registro",
-                                tint = TextTertiary,
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clickable { vm.deleteWeight(entry.id) }
-                            )
+                            Spacer(Modifier.width(4.dp))
+                            // Zona táctil de 40 dp y con confirmación: un peso de un día
+                            // pasado no se puede volver a apuntar (Registrar es el de hoy).
+                            Box(
+                                Modifier
+                                    .size(40.dp)
+                                    .clip(Pill)
+                                    .clickable { pesoABorrar = entry },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close, "Borrar registro",
+                                    tint = TextTertiary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -570,6 +602,32 @@ fun ProgressScreen(vm: GymViewModel, nav: NavHostController) {
             onSave = {
                 showWeightDialog = false
                 vm.logWeight(it)
+            }
+        )
+    }
+
+    pesoABorrar?.let { registro ->
+        AlertDialog(
+            onDismissRequest = { pesoABorrar = null },
+            containerColor = Surface2,
+            shape = MaterialTheme.shapes.large,
+            title = { Text("Borrar registro", style = MaterialTheme.typography.titleLarge, color = TextPrimary) },
+            text = {
+                Text(
+                    "Se borra el peso del ${epochDayToDate(registro.date).shortText()} " +
+                        "(${registro.weight.weightText()} kg).",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = TextSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pesoABorrar = null
+                    vm.deleteWeight(registro.id)
+                }) { Text("Borrar", color = Danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pesoABorrar = null }) { Text("Cancelar", color = TextTertiary) }
             }
         )
     }

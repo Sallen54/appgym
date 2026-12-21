@@ -3,6 +3,7 @@ package com.alejandro.appgym
 import com.alejandro.appgym.data.ExerciseCatalog
 import com.alejandro.appgym.data.PlanGuide
 import com.alejandro.appgym.data.SeedData
+import com.alejandro.appgym.util.Musculos
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,14 +19,60 @@ class PlanGuideTest {
     }
 
     @Test
-    fun `estan las rutinas por parejas mas cuerpo entero y cardio`() {
+    fun `esta torso y pierna en dos versiones mas cuerpo entero y cardio`() {
         assertEquals(
-            listOf(
-                "Pecho y bíceps", "Espalda y tríceps", "Pierna y glúteo",
-                "Hombro y core", "Cuerpo entero", "Cardio"
-            ),
+            listOf("Torso A", "Pierna A", "Torso B", "Pierna B", "Cuerpo entero", "Cardio"),
             plan.days.map { it.name }
         )
+    }
+
+    private val divididas get() = plan.days.filter { it.name.startsWith("Torso") || it.name.startsWith("Pierna") }
+
+    /** Series que una rutina da a cada grupo como principal. */
+    private fun directas(dia: SeedData.Plan): Map<String, Int> {
+        val r = mutableMapOf<String, Int>()
+        dia.items.forEach { item ->
+            val ex = ExerciseCatalog.find(item.exerciseId)!!
+            if (!ex.isCardio) Musculos.reparto(ex).filterValues { it == 1.0 }.keys
+                .forEach { r[it] = (r[it] ?: 0) + item.sets }
+        }
+        return r
+    }
+
+    @Test
+    fun `cada grupo se trabaja en dos rutinas distintas`() {
+        // Yendo 4 días, eso es cada músculo dos veces por semana.
+        listOf("Pecho", "Espalda", "Hombros", "Cuádriceps", "Femorales", "Glúteos",
+            "Bíceps", "Tríceps", "Gemelos", "Abdomen").forEach { grupo ->
+            val n = divididas.count { (directas(it)[grupo] ?: 0) > 0 }
+            assertEquals("«$grupo» debería salir en dos rutinas", 2, n)
+        }
+    }
+
+    @Test
+    fun `ninguna sesion mete mas de diez series del mismo musculo`() {
+        // Pasadas unas 10-11 series seguidas del mismo músculo las siguientes apenas suman.
+        plan.days.forEach { dia ->
+            directas(dia).forEach { (grupo, n) ->
+                assertTrue("«${dia.name}» mete $n series de $grupo", n <= 10)
+            }
+        }
+    }
+
+    @Test
+    fun `con cuatro dias los grupos grandes llegan a unas nueve series por semana`() {
+        val semana = mutableMapOf<String, Double>()
+        divididas.forEach { dia ->
+            dia.items.forEach { item ->
+                val ex = ExerciseCatalog.find(item.exerciseId)!!
+                if (!ex.isCardio) Musculos.reparto(ex).forEach { (g, w) ->
+                    semana[g] = (semana[g] ?: 0.0) + w * item.sets
+                }
+            }
+        }
+        listOf("Pecho", "Espalda", "Hombros", "Cuádriceps", "Femorales", "Glúteos").forEach {
+            assertTrue("«$it» se queda en ${semana[it]} series", (semana[it] ?: 0.0) >= 9.0)
+        }
     }
 
     @Test
@@ -72,16 +119,18 @@ class PlanGuideTest {
     }
 
     @Test
-    fun `las rutinas por parejas trabajan lo que dicen`() {
+    fun `las de torso son de torso y las de pierna de pierna`() {
         fun grupos(nombre: String) = plan.days.first { it.name == nombre }.items
             .mapNotNull { ExerciseCatalog.find(it.exerciseId) }
             .filter { !it.isCardio }
             .map { it.group }
             .toSet()
-        assertEquals(setOf("Pecho", "Bíceps"), grupos("Pecho y bíceps"))
-        assertTrue(grupos("Espalda y tríceps").containsAll(setOf("Espalda", "Tríceps")))
-        assertEquals(setOf("Pierna"), grupos("Pierna y glúteo"))
-        assertTrue(grupos("Hombro y core").containsAll(setOf("Hombro", "Core")))
+        listOf("Torso A", "Torso B").forEach {
+            assertTrue("«$it» con pierna", "Pierna" !in grupos(it))
+        }
+        listOf("Pierna A", "Pierna B").forEach {
+            assertTrue("«$it» con torso", grupos(it).all { g -> g == "Pierna" || g == "Core" })
+        }
     }
 
     @Test
@@ -94,7 +143,8 @@ class PlanGuideTest {
     fun `las rutinas antiguas estan en obsoletos para retirarlas`() {
         listOf(
             "Torso A · empuje", "Pierna A · salto", "Torso B · tirón", "Pierna B · core",
-            "Voley · Salto y pierna", "Inicio · Día A"
+            "Voley · Salto y pierna", "Inicio · Día A",
+            "Pecho y bíceps", "Espalda y tríceps", "Pierna y glúteo", "Hombro y core"
         ).forEach {
             assertTrue("«$it» debe estar en obsoleteNames", SeedData.obsoleteNames.contains(it))
         }

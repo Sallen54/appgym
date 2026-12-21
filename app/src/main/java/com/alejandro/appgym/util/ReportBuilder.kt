@@ -196,6 +196,21 @@ object ReportBuilder {
                     list.sumOf { it.volume }.volumeText())
             }
 
+            // Lo mismo, por músculo y en series por semana del último mes: es la medida
+            // con la que se suele valorar si un músculo recibe suficiente trabajo.
+            val porMusculo = Musculos.resumen(
+                sets, dateOf, today, 30, desde = today.minusWeeks(Musculos.SEMANAS_FUERZA)
+            ).filter { it.series > 0 }
+            if (porMusculo.isNotEmpty()) {
+                line()
+                line("  Series por semana y músculo (media del último mes; las de apoyo cuentan 0,5;")
+                line("  la fuerza, en las últimas ${Musculos.SEMANAS_FUERZA} semanas):")
+                porMusculo.forEach { g ->
+                    val fuerza = Musculos.textoFuerza(g.fuerza)?.let { " · fuerza $it" }.orEmpty()
+                    line("    ${g.nombre}: ${String.format(ES, "%.1f", g.porSemana)}$fuerza")
+                }
+            }
+
             // Los dos equilibrios que más se descuidan entrenando solo.
             val seriesDe = { g: String -> porGrupo.firstOrNull { it.first == g }?.second?.size ?: 0 }
             val empuje = seriesDe("Pecho") + seriesDe("Hombro") + seriesDe("Tríceps")

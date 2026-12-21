@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -64,6 +65,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,6 +85,7 @@ import com.alejandro.appgym.ui.components.ExerciseThumb
 import com.alejandro.appgym.ui.components.Gutter
 import com.alejandro.appgym.ui.components.ProgressRing
 import com.alejandro.appgym.ui.components.SectionTitle
+import com.alejandro.appgym.ui.components.SiluetaRutina
 import com.alejandro.appgym.ui.theme.Control
 import com.alejandro.appgym.ui.theme.Danger
 import com.alejandro.appgym.ui.theme.Ink
@@ -96,6 +101,7 @@ import com.alejandro.appgym.ui.theme.TextTertiary
 import com.alejandro.appgym.ui.theme.VoltBorder
 import com.alejandro.appgym.ui.theme.VoltBorderStrong
 import com.alejandro.appgym.ui.theme.accentColor
+import com.alejandro.appgym.util.Musculos
 import com.alejandro.appgym.util.clockText
 import com.alejandro.appgym.util.dayInitial
 import com.alejandro.appgym.util.distanceText
@@ -243,8 +249,8 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
                         OpcionRutina(
                             id = rutina.id,
                             nombre = rutina.name,
-                            foco = plan.focus,
-                            ejercicios = plan.items.size,
+                            minutos = plan.minutos,
+                            musculos = Musculos.deRutina(plan.items.map { it.exerciseId to it.sets }),
                             haceDias = ultima?.let { dia - it }
                         )
                     },
@@ -620,16 +626,24 @@ private fun TarjetaEjercicio(
     var confirmarQuitar by remember { mutableStateOf(false) }
     val sugerencia = objetivo?.sugerencia
 
-    // Lo que toca, en una línea: "4 × 8-10 · 32,5 kg". Es lo primero que hay que
-    // ver al llegar a la máquina, así que va en la cabecera y no dentro.
+    // Lo que toca, en palabras: "3 series · 14 kg", o "1 de 3 series · 14 kg" ya
+    // empezado. Antes era "3 × 10-12 · 14 kg · 1 de 3" y no se entendía.
     val queToca = when {
         objetivo == null -> null
         exercise.isCardio -> objetivo.minutos.takeIf { it > 0 }?.let { "$it min" }
         else -> buildString {
-            append("${objetivo.series} × ${sugerencia!!.rango}")
-            if (sugerencia.kg > 0) append(" · ${sugerencia.kg.weightText()} kg")
+            // Las que hay en la tarjeta, por si has añadido o quitado alguna.
+            val total = block.sets.size
+            append(
+                if (block.doneSets > 0) "${block.doneSets} de $total series"
+                else if (total == 1) "1 serie" else "$total series"
+            )
+            if (sugerencia!!.kg > 0) append(" · ${sugerencia.kg.weightText()} kg")
         }
     }
+    // "sube 2 kg" en lima al lado: así se ve sin abrir la tarjeta.
+    val sube = sugerencia?.takeIf { it.sube && !completado }?.cambioKg
+        ?.let { " · sube ${it.weightText()} kg" }
 
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -661,26 +675,24 @@ private fun TarjetaEjercicio(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(3.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!completado && sugerencia?.sube == true) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.TrendingUp, "Toca subir peso",
-                                tint = accent,
-                                modifier = Modifier.size(15.dp)
+                    Text(
+                        buildAnnotatedString {
+                            append(
+                                when {
+                                    completado -> "Completado · ${block.sets.size} de ${block.sets.size} series"
+                                    queToca != null -> queToca
+                                    else -> "${block.doneSets} de ${block.sets.size} series"
+                                }
                             )
-                            Spacer(Modifier.width(5.dp))
-                        }
-                        Text(
-                            when {
-                                completado -> "Completado · ${block.sets.size} de ${block.sets.size} series"
-                                queToca != null && block.doneSets == 0 -> queToca
-                                queToca != null -> "$queToca · ${block.doneSets} de ${block.sets.size}"
-                                else -> "En curso · ${block.doneSets} de ${block.sets.size} series"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (!completado && sugerencia?.sube == true) accent else TextSecondary
-                        )
-                    }
+                            if (sube != null) {
+                                withStyle(SpanStyle(color = accent, fontWeight = FontWeight.Medium)) {
+                                    append(sube)
+                                }
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
                 }
                 Spacer(Modifier.width(10.dp))
                 if (completado && !expandida) {
@@ -1315,8 +1327,10 @@ private fun DialogoAlternativas(
 data class OpcionRutina(
     val id: Long,
     val nombre: String,
-    val foco: String,
-    val ejercicios: Int,
+    /** Duración aproximada. */
+    val minutos: Int,
+    /** Series por grupo que trabaja, para la silueta del botón. */
+    val musculos: Map<String, Int>,
     /** Días desde la última vez que se hizo. Null si nunca. */
     val haceDias: Long?
 )
@@ -1363,14 +1377,22 @@ private fun SelectorRutinas(
             Spacer(Modifier.height(14.dp))
             opciones.chunked(2).forEachIndexed { fila, par ->
                 if (fila > 0) Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Misma altura para los dos botones aunque un nombre ocupe dos líneas.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     par.forEach { op ->
                         BotonRutina(
                             opcion = op,
                             destacada = op.id == sugerida,
                             accent = accent,
                             onClick = { onElegir(op.id) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
                         )
                     }
                     if (par.size == 1) Spacer(Modifier.weight(1f))
@@ -1389,69 +1411,136 @@ private fun BotonRutina(
     modifier: Modifier = Modifier
 ) {
     val forma = RoundedCornerShape(18.dp)
-    Column(
+    Row(
         modifier
             .heightIn(min = 104.dp)
             .clip(forma)
             .background(Ink.copy(alpha = 0.55f))
             .border(1.dp, if (destacada) VoltBorderStrong else Color.Transparent, forma)
             .clickable(onClick = onClick)
-            .padding(13.dp)
+            .padding(start = 13.dp, top = 12.dp, bottom = 12.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            opcion.nombre,
-            style = MaterialTheme.typography.titleMedium,
-            color = TextPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            opcion.foco,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextTertiary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            when (val d = opcion.haceDias) {
-                null -> "Sin hacer aún"
-                0L -> "Hecha hoy"
-                1L -> "Hace 1 día"
-                else -> "Hace $d días"
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = if (destacada) accent else TextSecondary
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                opcion.nombre,
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                "${opcion.minutos} min",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextTertiary
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                when (val d = opcion.haceDias) {
+                    null -> "Sin hacer aún"
+                    0L -> "Hecha hoy"
+                    1L -> "Hace 1 día"
+                    else -> "Hace $d días"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = if (destacada) accent else TextSecondary
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        // Qué trabaja, de un vistazo: la misma silueta que el mapa de Progreso.
+        SiluetaRutina(opcion.musculos, Modifier.height(78.dp))
     }
 }
 
-/** Qué pide la rutina para este ejercicio y por qué ese peso. */
+/**
+ * Qué toca hoy en este ejercicio, con etiquetas (series, repeticiones, peso y cuánto
+ * cambia), y debajo el porqué en una frase normal. Sustituye a una línea tipo
+ * "La última vez: 12 kg × 12, 12, 12" que no se entendía.
+ */
 @Composable
 private fun BloqueObjetivo(objetivo: Objetivo, cardio: Boolean) {
     val s = objetivo.sugerencia
+    val accent = MaterialTheme.colorScheme.primary
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(Surface2)
-            .padding(horizontal = 13.dp, vertical = 11.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         if (!cardio) {
+            Text("Hoy toca", style = MaterialTheme.typography.labelMedium, color = TextTertiary)
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth()) {
+                DatoObjetivo("Series", "${objetivo.series}", Modifier.weight(0.8f))
+                DatoObjetivo("Repeticiones", s.rangoTexto, Modifier.weight(1.3f))
+                val cambio = s.cambioKg
+                DatoObjetivo(
+                    etiqueta = "Peso",
+                    valor = if (s.kg > 0) "${s.kg.weightText()} kg" else "Sin peso",
+                    modifier = Modifier.weight(1.1f),
+                    nota = when {
+                        s.primeraVez && s.kg > 0 -> "referencia"
+                        cambio == null -> null
+                        cambio > 0.01 -> "+${cambio.weightText()} kg"
+                        cambio < -0.01 -> "−${(-cambio).weightText()} kg"
+                        else -> "igual"
+                    },
+                    notaColor = if (cambio != null && cambio > 0.01) accent else TextTertiary
+                )
+            }
+            Box(
+                Modifier
+                    .padding(vertical = 10.dp)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Outline)
+            )
             Text(s.motivo, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
         }
         if (objetivo.nota.isNotBlank()) {
-            if (!cardio) Spacer(Modifier.height(5.dp))
+            if (!cardio) Spacer(Modifier.height(6.dp))
             Text(objetivo.nota, style = MaterialTheme.typography.bodyMedium, color = TextTertiary)
         }
         if (objetivo.descanso > 0 && !cardio) {
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
-                "Descansa ${objetivo.descanso} s entre series",
+                "Descansa ${textoDescanso(objetivo.descanso)} entre series.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextTertiary
             )
         }
     }
+}
+
+@Composable
+private fun DatoObjetivo(
+    etiqueta: String,
+    valor: String,
+    modifier: Modifier = Modifier,
+    nota: String? = null,
+    notaColor: Color = TextTertiary
+) {
+    Column(modifier) {
+        Text(etiqueta, style = MaterialTheme.typography.bodyMedium, color = TextTertiary, maxLines = 1)
+        Text(valor, style = MaterialTheme.typography.headlineSmall, color = TextPrimary, maxLines = 1)
+        if (nota != null) {
+            Text(
+                nota,
+                style = MaterialTheme.typography.labelMedium,
+                color = notaColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** 45 -> "45 segundos", 60 -> "1 minuto", 90 -> "minuto y medio", 120 -> "2 minutos". */
+private fun textoDescanso(segundos: Int): String = when {
+    segundos == 60 -> "1 minuto"
+    segundos == 90 -> "minuto y medio"
+    segundos > 60 && segundos % 60 == 0 -> "${segundos / 60} minutos"
+    else -> "$segundos segundos"
 }

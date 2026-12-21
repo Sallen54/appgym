@@ -69,6 +69,23 @@ val WeekRamp = listOf(
     Volt
 )
 
+/*
+ * Mapa de músculos: de "nada" a lima según las series por semana (util/Musculos.nivel).
+ * Más clara que WeekRamp en los primeros escalones: sobre la silueta, un verde muy
+ * oscuro no se distinguía de un músculo sin trabajar.
+ */
+val BodyNeutral = Color(0xFF2C2821)      // cabeza, manos, rodillas: lo que no es músculo
+val MuscleRamp = listOf(
+    Color(0xFF3A3529),                   // sin trabajar
+    Color(0xFF55602A),
+    Color(0xFF7A8C2C),
+    Color(0xFF9DB833),
+    Color(0xFFB7DA3F),
+    Volt                                 // 12 o más series a la semana
+)
+
+fun muscleColor(nivel: Int): Color = MuscleRamp[nivel.coerceIn(0, MuscleRamp.lastIndex)]
+
 val AccentPalette = listOf(Volt, GroupChest, GroupBack, GroupShoulder, GroupBiceps, GroupTriceps, GroupLegs, GroupCardio)
 
 fun accentColor(index: Int): Color =

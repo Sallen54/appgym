@@ -259,8 +259,9 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
                 val ultima = previas
                     .filter { fechaDe[it.sessionId] == ultimaFecha }
                     .sortedBy { it.setNumber }
+                val numSeries = item?.targetSets ?: bloque.sets.size
                 bloque.exerciseId to Objetivo(
-                    series = item?.targetSets ?: bloque.sets.size,
+                    series = numSeries,
                     minutos = item?.targetMinutes ?: 0,
                     descanso = item?.restSeconds ?: 0,
                     nota = item?.note.orEmpty(),
@@ -268,7 +269,7 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
                         ejercicio = ejercicio,
                         ultimaSesion = ultima,
                         objetivo = item?.targetReps?.takeIf { it > 0 } ?: 12,
-                        series = item?.targetSets ?: bloque.sets.size,
+                        series = numSeries,
                         pesoInicial = item?.targetWeight ?: 0.0,
                         diasSinHacer = ultimaFecha?.let { hoy - it }
                     )

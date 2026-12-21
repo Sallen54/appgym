@@ -51,19 +51,37 @@ object PlanGuide {
         Seccion(
             id = "semana",
             titulo = "Cómo elegir cada día",
-            resumen = "Sin días fijos",
-            destacado = "No repitas el mismo músculo dos días seguidos. La app marca la " +
-                "rutina que más tiempo llevas sin hacer.",
+            resumen = "Torso y pierna, sin días fijos",
+            destacado = "Pulsa la rutina marcada: es la que más tiempo llevas sin hacer, y así " +
+                "se van alternando torso y pierna.",
             bloques = listOf(
                 Bloque(
                     "Cuántos días",
-                    "Con 3 o 4 días a la semana basta. Una forma sencilla: rota las cuatro " +
-                        "rutinas por parejas y, si una semana solo puedes ir dos días, haz " +
-                        "Cuerpo entero las dos veces."
+                    "No hace falta decidirlo de antemano. Con 4 días a la semana haces las " +
+                        "cuatro (Torso A, Pierna A, Torso B, Pierna B) y cada músculo se trabaja " +
+                        "dos veces. Con 3, vas rotando y cada músculo sale una vez y media por " +
+                        "semana, que al volver está bien. Con 5, las cuatro más Cardio. Si una " +
+                        "semana solo puedes ir dos días, haz Cuerpo entero las dos veces."
+                ),
+                Bloque(
+                    "Por qué torso y pierna",
+                    "Repartir un músculo en dos días rinde más que meter todas sus series en " +
+                        "uno: pasadas unas 10 series seguidas del mismo músculo, las siguientes " +
+                        "apenas suman. Por eso cada día lleva unas 5 o 6 series de cada grupo, y " +
+                        "las guías actuales recomiendan trabajar cada músculo al menos dos veces " +
+                        "por semana."
+                ),
+                Bloque(
+                    "Si vuelves tras un parón",
+                    "No tienes que hacer nada: si llevas más de 3 semanas sin hacer un " +
+                        "ejercicio, la app te baja el peso un 10 %, y un 20 % si son más de dos " +
+                        "meses. En un par de sesiones te devuelve donde estabas. Las agujetas de " +
+                        "los primeros días son normales; si te molestan mucho, deja 3 repeticiones " +
+                        "de margen en vez de 2 la primera semana."
                 ),
                 Bloque(
                     "El cardio",
-                    "Cada rutina acaba con 10-15 minutos de cardio suave, que es cuando más " +
+                    "Cada rutina acaba con 10-12 minutos de cardio suave, que es cuando más " +
                         "grasa quemas. Si te sobra un día, la rutina Cardio son 40 minutos a " +
                         "ritmo de poder hablar."
                 )

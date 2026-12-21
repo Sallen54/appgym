@@ -27,7 +27,8 @@ QUÉ CONTIENE EL INFORME
   completadas, kg totales movidos, duración media de sesión.
 - Peso movido por semana, con la tendencia.
 - Reparto del trabajo por grupo muscular, en series y en kg, con el balance
-  entre empuje y tirón.
+  entre empuje y tirón, y las series por semana de cada músculo en el último mes
+  (las de apoyo cuentan media), con su cambio de fuerza.
 - Evolución por ejercicio: el peso del primer día, el del último, el cambio en
   kg y en %, y la mejor marca. Los ejercicios que solo llevan una sesión salen
   aparte, sin evolución.

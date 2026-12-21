@@ -139,9 +139,9 @@ class GymRepositoryTest {
     @Test
     fun cargar_una_rutina_repite_peso_si_no_se_completo_el_rango() = runTest {
         repo.seedPlan()
-        val pecho = repo.observeRoutines().first().first { it.name == "Pecho y bíceps" }
+        val pecho = repo.observeRoutines().first().first { it.name == "Torso A" }
 
-        // La última vez: 34 kg pero sin llegar a 10 en todas (la rutina pide 4 × 8-10).
+        // La última vez: 34 kg pero sin llegar a 10 en todas (Torso A pide 3 series de 8 a 10).
         val antes = repo.sessionForDate(hoy.minusDays(7))
         repo.addExerciseToSession(antes.id, "press_de_pecho_en_maquina")
         val hecha = db.setDao().setsFor(antes.id, "press_de_pecho_en_maquina").first()
@@ -151,7 +151,7 @@ class GymRepositoryTest {
         repo.applyRoutine(s.id, pecho.id)
 
         val press = db.setDao().setsFor(s.id, "press_de_pecho_en_maquina")
-        assertEquals(4, press.size)
+        assertEquals(3, press.size)
         assertTrue("Mismo peso", press.all { it.weight == 34.0 })
         assertTrue("Una repetición más", press.all { it.reps == 10 })
     }
@@ -159,7 +159,7 @@ class GymRepositoryTest {
     @Test
     fun cargar_una_rutina_sube_peso_si_se_completo_el_rango() = runTest {
         repo.seedPlan()
-        val pecho = repo.observeRoutines().first().first { it.name == "Pecho y bíceps" }
+        val pecho = repo.observeRoutines().first().first { it.name == "Torso A" }
 
         val antes = repo.sessionForDate(hoy.minusDays(3))
         repo.addExerciseToSession(antes.id, "press_de_pecho_en_maquina")
@@ -179,7 +179,7 @@ class GymRepositoryTest {
     @Test
     fun sin_historial_se_usa_el_peso_de_partida() = runTest {
         repo.seedPlan()
-        val pecho = repo.observeRoutines().first().first { it.name == "Pecho y bíceps" }
+        val pecho = repo.observeRoutines().first().first { it.name == "Torso A" }
         val s = repo.sessionForDate(hoy)
         repo.applyRoutine(s.id, pecho.id)
         val press = db.setDao().setsFor(s.id, "press_de_pecho_en_maquina")
@@ -239,7 +239,7 @@ class GymRepositoryTest {
         repo.reseedPlan()
         val nombres = repo.observeRoutines().first().map { it.name }
         assertTrue("La rutina retirada sigue ahí", !nombres.contains("Inicio · Día A"))
-        assertTrue(nombres.contains("Pecho y bíceps"))
+        assertTrue(nombres.contains("Torso A"))
     }
 
     @Test
@@ -271,7 +271,7 @@ class GymRepositoryTest {
         repo.seedPlan()
         val rutinas = repo.observeRoutines().first()
         assertTrue(rutinas.all { it.planKey == "recomp" })
-        assertEquals("recomp", rutinas.first { it.name == "Pecho y bíceps" }.planKey)
+        assertEquals("recomp", rutinas.first { it.name == "Torso A" }.planKey)
         assertEquals(6, rutinas.size)
     }
 

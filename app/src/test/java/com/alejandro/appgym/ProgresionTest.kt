@@ -5,6 +5,7 @@ import com.alejandro.appgym.data.SetEntry
 import com.alejandro.appgym.util.Progresion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,6 +36,9 @@ class ProgresionTest {
         assertTrue(s.sube)
         assertEquals(32.5, s.kg, 0.001)
         assertTrue(s.motivo.contains("32,5"))
+        assertTrue("Se lee como una frase", s.motivo.startsWith("La última vez hiciste 4 series de 10 con 30 kg."))
+        assertEquals(2.5, s.cambioKg!!, 0.001)
+        assertEquals("8 a 10", s.rangoTexto)
     }
 
     @Test
@@ -43,7 +47,9 @@ class ProgresionTest {
         val s = Progresion.sugerir(prensaPecho, ultima, objetivo = 10, series = 4, pesoInicial = 25.0)
         assertFalse(s.sube)
         assertEquals(30.0, s.kg, 0.001)
-        assertTrue(s.motivo.contains("10, 9, 8, 8"))
+        assertTrue(s.motivo.contains("10, 9, 8 y 8"))
+        assertEquals(30.0, s.pesoAnterior!!, 0.001)
+        assertEquals(0.0, s.cambioKg!!, 0.001)
     }
 
     @Test
@@ -121,6 +127,21 @@ class ProgresionTest {
         val s = Progresion.sugerir(prensaPecho, ultima, 12, 3, 0.0, diasSinHacer = 14)
         assertFalse(s.vuelta)
         assertTrue(s.sube)
+    }
+
+    @Test
+    fun `sin historial no hay cambio que ensenar`() {
+        val s = Progresion.sugerir(prensaPecho, emptyList(), 10, 3, 30.0)
+        assertNull(s.pesoAnterior)
+        assertNull(s.cambioKg)
+    }
+
+    @Test
+    fun `sin carga no hay cambio de peso`() {
+        val ultima = (1..3).map { serie(it, 0.0, 12) }
+        val s = Progresion.sugerir(ExerciseCatalog.find("elevacion_de_piernas_en_banco"), ultima, 15, 3, 0.0)
+        assertNull(s.cambioKg)
+        assertTrue(s.motivo.startsWith("La última vez hiciste 3 series de 12."))
     }
 
     @Test
