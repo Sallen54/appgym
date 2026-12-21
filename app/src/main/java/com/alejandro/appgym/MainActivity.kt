@@ -29,4 +29,16 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    // Con la app a la vista, el fin del descanso lo avisa la barra; si no (pantalla
+    // apagada, otra app delante), la alarma de AvisoDescanso.
+    override fun onStart() {
+        super.onStart()
+        AvisoDescanso.enPantalla = true
+    }
+
+    override fun onStop() {
+        AvisoDescanso.enPantalla = false
+        super.onStop()
+    }
 }

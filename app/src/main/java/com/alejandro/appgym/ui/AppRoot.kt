@@ -142,7 +142,8 @@ fun AppRoot() {
                         BarraDescanso(
                             descanso = d,
                             onAjustar = vm::ajustarDescanso,
-                            onSaltar = vm::saltarDescanso
+                            onSaltar = vm::saltarDescanso,
+                            onTerminar = vm::terminarDescanso
                         )
                     }
                 }

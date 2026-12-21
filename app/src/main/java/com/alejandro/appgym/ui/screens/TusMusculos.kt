@@ -89,8 +89,10 @@ fun TarjetaMusculos(
 ) {
     var abierto by remember { mutableStateOf<String?>(null) }
     val trabajados = grupos.filter { it.series > 0 }
-    val sinTrabajar = grupos.filter { it.series <= 0 }
-    val periodo = if (dias == 7) "esta semana" else "este mes"
+    val sinTrabajar = grupos.filter { it.series <= 0 && it.nombre !in Musculos.DE_APOYO }
+    // Son los últimos 7 o 30 días, no la semana del calendario: un lunes, "esta
+    // semana" saldría vacía y el mapa seguiría pintando lo del sábado.
+    val periodo = "en los últimos $dias días"
 
     Column(modifier) {
     AppCard(
@@ -111,7 +113,7 @@ fun TarjetaMusculos(
             if (trabajados.isEmpty()) {
                 Separador()
                 Text(
-                    "Aún no has entrenado $periodo. Cuando marques series, aquí verás " +
+                    "No has entrenado $periodo. Cuando marques series, aquí verás " +
                         "qué músculos trabajas y cuánto.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextTertiary,

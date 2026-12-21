@@ -1,8 +1,5 @@
 package com.alejandro.appgym.ui.components
 
-import android.content.Context
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -30,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.alejandro.appgym.AvisoDescanso
 import com.alejandro.appgym.GymViewModel
 import com.alejandro.appgym.ui.theme.Control
 import com.alejandro.appgym.ui.theme.Outline
@@ -42,14 +40,21 @@ import kotlinx.coroutines.delay
 
 /**
  * Cuenta atrás del descanso entre series, encima de la barra inferior. Arranca sola
- * al marcar una serie con el descanso que pide la rutina, y vibra al terminar: con
- * el móvil en el bolsillo es lo único que avisa.
+ * al marcar una serie con el descanso que pide la rutina, y vibra al terminar.
+ *
+ * Con la app a la vista vibra esta barra. Con el móvil bloqueado este bucle no
+ * sirve (la CPU duerme y Android ignora la vibración de una app en segundo plano),
+ * así que avisa la alarma de [AvisoDescanso], que se programó al empezar.
+ *
+ * @param onSaltar lo quita a mano y cancela la alarma.
+ * @param onTerminar lo quita al acabar, sin cancelar la alarma.
  */
 @Composable
 fun BarraDescanso(
     descanso: GymViewModel.Descanso,
     onAjustar: (Int) -> Unit,
-    onSaltar: () -> Unit
+    onSaltar: () -> Unit,
+    onTerminar: () -> Unit
 ) {
     val context = LocalContext.current
     val accent = MaterialTheme.colorScheme.primary
@@ -60,9 +65,17 @@ fun BarraDescanso(
         while (true) {
             ahora = System.currentTimeMillis()
             if (ahora >= descanso.finMs) {
-                vibrar(context)
+                if (AvisoDescanso.enPantalla) {
+                    // Avisa la barra, y la alarma ya no hace falta. Si el final no es de
+                    // ahora (la app vuelve a la vista con el descanso ya pasado), ya
+                    // vibró la alarma con el móvil bloqueado: no se repite.
+                    if (ahora - descanso.finMs < 2_000) {
+                        AvisoDescanso.vibrar(context, comoAlarma = false)
+                    }
+                    AvisoDescanso.cancelar(context)
+                }
                 delay(2_500)       // deja ver "a por la siguiente" un momento
-                onSaltar()
+                onTerminar()
                 break
             }
             delay(250)
@@ -147,12 +160,3 @@ private fun BotonDescanso(texto: String, onClick: () -> Unit) {
 /** 95 -> "1:35" */
 private fun reloj(segundos: Int): String =
     String.format(ES, "%d:%02d", segundos / 60, segundos % 60)
-
-private fun vibrar(context: Context) {
-    // Si el móvil no tiene vibración, o no se puede, no pasa nada: el aviso visual sigue ahí.
-    runCatching {
-        @Suppress("DEPRECATION")
-        val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
-        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1))
-    }
-}

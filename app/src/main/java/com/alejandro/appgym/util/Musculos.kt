@@ -23,6 +23,14 @@ object Musculos {
     const val SERIES_OBJETIVO_SEMANA = 10
 
     /**
+     * Grupos que trabajan de apoyo en casi todo (el agarre en remos y curls, el
+     * trapecio en remos y elevaciones, el aductor en prensa y sentadilla) pero que el
+     * catálogo casi nunca apunta. Se pintan en el mapa, pero no se avisa de que estén
+     * "sin trabajar": siguiendo el plan saldrían siempre en esa lista.
+     */
+    val DE_APOYO = setOf("Trapecio", "Lumbares", "Antebrazos", "Aductores")
+
+    /**
      * Ventana para medir la fuerza: las últimas 8 semanas. Con todo el historial, al
      * volver tras un parón se comparaba con lo que se levantaba meses antes y salía
      * una bajada que no dice nada útil.

@@ -4,6 +4,15 @@
     <!-- Solo para avisar del fin del descanso. Permiso normal: no se pide al usuario. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- El aviso de fin de descanso con la pantalla apagada es una alarma exacta
+         (AvisoDescanso). Ninguno de los dos se pide al usuario: USE_EXACT_ALARM se
+         concede al instalar en Android 13+, y SCHEDULE_EXACT_ALARM viene concedido en
+         Android 12. La app no está en Google Play, así que su política no aplica. -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -24,6 +33,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".FinDescansoReceiver"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

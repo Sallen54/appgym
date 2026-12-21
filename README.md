@@ -13,19 +13,20 @@ Kotlin + Jetpack Compose (Material 3) + Room. Sin conexión a internet: todo es 
 
 ## Qué hace
 
-**Hoy** — hora de entrada y salida del gimnasio, tira de días para moverte por el calendario, y la sesión del día.
-Cada ejercicio es una tarjeta con sus series: peso, repeticiones y check al completarla.
-El volumen (kg levantados) se calcula solo.
+**Hoy** — eliges qué entrenas (la rutina que toca sale marcada) y cada ejercicio trae
+sus series, repeticiones y kilos sugeridos, con el porqué en una frase. Al marcar una
+serie arranca el descanso, que vibra al terminar aunque tengas el móvil bloqueado.
+También la hora de entrada y salida, y una tira de días para moverte por el calendario.
 
 **Máquinas** — catálogo de 266 ejercicios con foto, buscador (nombre, músculo o material)
 y filtros por grupo muscular. Al abrir uno ves tu mejor marca, la evolución del peso y un
 botón que busca en YouTube cómo se hace.
 
-**Plan** — desde Rutinas, la guía completa: en qué fase estás, qué rutinas te tocan
-esta semana y el porqué de cada cosa.
+**Rutinas** — las del plan (Torso A y B, Pierna A y B, Cuerpo entero y Cardio) y las que
+crees tú, con series, repeticiones, peso de partida y descanso por ejercicio.
 
-**Rutinas** — plantillas tipo «Empuje», «Pierna»... con series, repeticiones, peso objetivo
-y descanso por ejercicio. Se cargan en la sesión del día con un toque.
+**Consejos** — cómo decide la app los kilos, cómo elegir cada día, comida y descanso, y
+qué esperar las primeras semanas.
 
 **Progreso** — tu perfil, el mapa de músculos (el cuerpo de frente y de espalda
 coloreado según las series de cada músculo, con lo que ha subido la fuerza de cada

@@ -178,4 +178,14 @@ class MusculosTest {
         assertEquals(6, torsoA["Espalda"])
         assertNull("El cardio no cuenta si hay fuerza", torsoA["Cuádriceps"])
     }
+
+    @Test
+    fun `los grupos de apoyo existen y el plan no trabaja ninguno como principal`() {
+        // Si un grupo del plan acabara en DE_APOYO, dejaría de avisarse cuando falta.
+        assertTrue(Musculos.GRUPOS.containsAll(Musculos.DE_APOYO))
+        listOf("Torso A", "Pierna A", "Torso B", "Pierna B").forEach { rutina ->
+            val deApoyo = deRutina(rutina).keys.filter { it in Musculos.DE_APOYO }
+            assertTrue("«$rutina» trabaja $deApoyo como principal", deApoyo.isEmpty())
+        }
+    }
 }

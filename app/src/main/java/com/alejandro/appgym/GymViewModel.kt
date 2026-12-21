@@ -332,7 +332,9 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * El temporizador guarda la hora de fin, no los segundos que quedan: así no se
-     * desajusta aunque la pantalla se apague o se cambie de pestaña.
+     * desajusta aunque la pantalla se apague o se cambie de pestaña. A la vez se
+     * programa una alarma para esa hora ([AvisoDescanso]), que es la que avisa si
+     * el móvil está bloqueado.
      */
     data class Descanso(val finMs: Long, val totalSeg: Int)
 
@@ -340,7 +342,9 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
     val descanso: StateFlow<Descanso?> = _descanso.asStateFlow()
 
     fun iniciarDescanso(segundos: Int) {
-        _descanso.value = Descanso(System.currentTimeMillis() + segundos * 1000L, segundos)
+        val d = Descanso(System.currentTimeMillis() + segundos * 1000L, segundos)
+        _descanso.value = d
+        AvisoDescanso.programar(getApplication<Application>(), d.finMs)
     }
 
     /** Suma o resta segundos al descanso en curso. Nunca por debajo de cero. */
@@ -349,9 +353,20 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
         val ahora = System.currentTimeMillis()
         val fin = (d.finMs + segundos * 1000L).coerceAtLeast(ahora)
         _descanso.value = d.copy(finMs = fin, totalSeg = (d.totalSeg + segundos).coerceAtLeast(1))
+        AvisoDescanso.programar(getApplication<Application>(), fin)
     }
 
-    fun saltarDescanso() { _descanso.value = null }
+    /** Lo quita y cancela el aviso: lo ha saltado él o ha desmarcado la serie. */
+    fun saltarDescanso() {
+        _descanso.value = null
+        AvisoDescanso.cancelar(getApplication<Application>())
+    }
+
+    /**
+     * Lo quita al acabar la cuenta, sin tocar la alarma: si la app no estaba a la
+     * vista, la alarma es la que avisa y no hay que cancelarla.
+     */
+    fun terminarDescanso() { _descanso.value = null }
 
     fun deleteSet(entry: SetEntry) = viewModelScope.launch { repo.deleteSet(entry) }
 

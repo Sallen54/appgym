@@ -44,6 +44,13 @@ object PlanGuide {
                     "Cuánto apretar",
                     "Deja 1 o 2 repeticiones en reserva en cada serie. No hace falta llegar " +
                         "al fallo para tonificar ni para ganar músculo, y te recuperas mejor."
+                ),
+                Bloque(
+                    "Calentar",
+                    "Antes de empezar, 5 minutos suaves de cinta o bici. En el primer " +
+                        "ejercicio, una serie ligera de 10 con la mitad del peso para coger el " +
+                        "gesto. No hace falta más, y no la marques: así no cuenta como serie " +
+                        "ni cambia los kilos sugeridos."
                 )
             )
         ),
