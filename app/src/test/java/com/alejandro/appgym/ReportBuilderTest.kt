@@ -1,6 +1,7 @@
 package com.alejandro.appgym
 
 import com.alejandro.appgym.data.BodyWeight
+import com.alejandro.appgym.data.SeedData
 import com.alejandro.appgym.data.SetEntry
 import com.alejandro.appgym.data.WorkoutSession
 import com.alejandro.appgym.util.ReportBuilder
@@ -137,6 +138,21 @@ class ReportBuilderTest {
         assertTrue(out.contains("REPARTO DEL TRABAJO"))
         assertTrue(out.contains("Pecho"))
         assertTrue("Debe avisar del desequilibrio", out.contains("más empuje que tirón"))
+    }
+
+    @Test
+    fun `siguiendo el plan el informe sale equilibrado`() {
+        // El hombro posterior tira y las laterales no empujan: contarlas mal daba un aviso.
+        val s = session(1, hoy)
+        val sets = SeedData.plans.filter { it.name.startsWith("Torso") }.flatMap { it.items }
+            .filter { it.kg > 0 }
+            .flatMap { item ->
+                (1..item.sets).map {
+                    SetEntry(sessionId = 1, exerciseId = item.exerciseId, setNumber = it, reps = item.reps, weight = item.kg, done = true)
+                }
+            }
+        val out = ReportBuilder.build("Alejandro", 181, 26, "Grasa y tono", listOf(s), sets, emptyList(), hoy)
+        assertTrue(out.contains("→ equilibrado"))
     }
 
     @Test

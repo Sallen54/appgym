@@ -24,14 +24,16 @@ object PlanGuide {
             titulo = "Los kilos sugeridos",
             resumen = "Cómo decide la app cuánto poner",
             destacado = "Fíate de la sugerencia, pero manda cómo te sientes: si una serie " +
-                "sale fatal, baja peso sin pena.",
+                "sale fatal, baja peso sin pena, y si te sobran más de 3 repeticiones, súbelo tú.",
             bloques = listOf(
                 Bloque(
                     "Rango de repeticiones",
                     "Cada ejercicio tiene un rango, por ejemplo 10-12. Mientras no hagas todas " +
                         "las series en el número alto, la app te deja el mismo peso y te pide " +
-                        "una repetición más. Cuando las completas todas, te sube el peso y " +
-                        "vuelves al número bajo."
+                        "una repetición más. Cuando las completas todas, te sube el peso y te " +
+                        "dice con cuántas repeticiones conformarte.\n\n" +
+                        "En los ejercicios de poco peso el siguiente escalón es un salto grande: " +
+                        "de 4 a 5 kg es un 25 % más. Ahí te pide más repeticiones antes de subir."
                 ),
                 Bloque(
                     "La primera vez",
@@ -82,15 +84,24 @@ object PlanGuide {
                     "Si vuelves tras un parón",
                     "No tienes que hacer nada: si llevas más de 3 semanas sin hacer un " +
                         "ejercicio, la app te baja el peso un 10 %, y un 20 % si son más de dos " +
-                        "meses. En un par de sesiones te devuelve donde estabas. Las agujetas de " +
+                        "meses. En unas sesiones estarás donde lo dejaste. Las agujetas de " +
                         "los primeros días son normales; si te molestan mucho, deja 3 repeticiones " +
                         "de margen en vez de 2 la primera semana."
                 ),
                 Bloque(
+                    "Cambiar de ejercicios",
+                    "Las cuatro rutinas no repiten ninguno, así que cada músculo ya hace varios " +
+                        "distintos por semana. No hace falta cambiarlos cada poco: repetirlos es " +
+                        "lo que te deja ver si subes. Cuando lleves 6-8 semanas, o si uno te " +
+                        "aburre o te molesta, usa «Cambiar por otro» y luego «Cambiar siempre». " +
+                        "Con uno o dos por rutina basta."
+                ),
+                Bloque(
                     "El cardio",
-                    "Cada rutina acaba con 10-12 minutos de cardio suave, que es cuando más " +
-                        "grasa quemas. Si te sobra un día, la rutina Cardio son 40 minutos a " +
-                        "ritmo de poder hablar."
+                    "Cada rutina acaba con 10-12 minutos de cardio suave, y va al final para que " +
+                        "la fuerza la hagas fresco. Si te sobra un día, la rutina Cardio son 40 " +
+                        "minutos a ritmo de poder hablar. Para perder grasa da igual hacerlo suave " +
+                        "o fuerte: cuenta lo que sumas en la semana. Suave cansa menos para las pesas."
                 )
             )
         ),

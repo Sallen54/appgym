@@ -258,7 +258,7 @@ object ExerciseCatalog {
         Exercise("elevacion_de_talones_en_multipower", "Elevación de talones en multipower", "Smith Machine Calf Raise", "Pierna", "Máquina", "Principiante", false, listOf("Gemelos"), listOf()),
         Exercise("elevacion_de_talones_en_prensa", "Elevación de talones en prensa", "Calf Press", "Pierna", "Máquina", "Principiante", false, listOf("Gemelos"), listOf()),
         Exercise("elevacion_de_puntas_en_multipower", "Elevación de puntas en multipower", "Smith Machine Reverse Calf Raises", "Pierna", "Máquina", "Principiante", false, listOf("Gemelos"), listOf()),
-        Exercise("aduccion_de_cadera_en_polea", "Aducción de cadera en polea", "Cable Hip Adduction", "Pierna", "Polea", "Principiante", false, listOf("Cuádriceps"), listOf()),
+        Exercise("aduccion_de_cadera_en_polea", "Aducción de cadera en polea", "Cable Hip Adduction", "Pierna", "Polea", "Principiante", false, listOf("Aductores"), listOf()),
         Exercise("sentadilla_con_salto", "Sentadilla con salto", "Freehand Jump Squat", "Pierna", "Peso corporal", "Intermedio", false, listOf("Cuádriceps"), listOf("Gemelos", "Glúteos", "Isquiotibiales")),
         Exercise("salto_con_rodillas_al_pecho", "Salto con rodillas al pecho", "Knee Tuck Jump", "Pierna", "Peso corporal", "Principiante", false, listOf("Isquiotibiales"), listOf("Abductores", "Aductores", "Gemelos", "Glúteos", "Cuádriceps")),
         Exercise("salto_al_cajon", "Salto al cajón", "Bench Jump", "Pierna", "Peso corporal", "Intermedio", false, listOf("Cuádriceps"), listOf("Gemelos", "Glúteos", "Isquiotibiales")),
@@ -326,24 +326,157 @@ object ExerciseCatalog {
      * se queda corto. Los datos de músculo del catálogo son gruesos: todo el
      * hombro figura como "Hombros", así que un face pull acabaría proponiendo
      * elevaciones laterales, que no trabajan lo mismo.
+     *
+     * Todos los ejercicios del plan tienen aquí sus cinco sustitutos, que son los que
+     * caben en el diálogo: variar uno no debe depender de la puntuación.
      */
     private val preferidas: Map<String, List<String>> = mapOf(
-        "face_pull" to listOf(
-            "aperturas_invertidas_en_maquina",
-            "aperturas_posteriores_en_polea",
-            "remo_al_menton_en_polea"
+        "press_de_pecho_en_maquina" to listOf(
+            "press_banca_en_multipower", "press_banca_con_mancuernas",
+            "press_de_pecho_en_polea", "press_banca_con_barra", "flexiones"
         ),
-        "aperturas_invertidas_en_maquina" to listOf("face_pull", "aperturas_posteriores_en_polea"),
-        "aperturas_posteriores_en_polea" to listOf("face_pull", "aperturas_invertidas_en_maquina"),
-        "abductores_en_maquina" to listOf("patada_de_gluteo_en_polea", "pull_through_en_polea"),
-        "aductores_en_maquina" to listOf("prensa_con_pies_juntos", "sentadilla_en_multipower"),
+        "press_inclinado_con_mancuernas" to listOf(
+            "press_inclinado_en_maquina", "press_inclinado_en_multipower",
+            "press_inclinado_en_polea", "press_inclinado_con_barra",
+            "aperturas_inclinado_con_mancuernas"
+        ),
+        "contractor_de_pecho_peck_deck" to listOf(
+            "cruce_de_poleas", "aperturas_en_polea_tumbado", "cruce_de_poleas_bajas",
+            "aperturas_con_mancuernas", "cruce_de_polea_a_una_mano"
+        ),
+        "jalon_al_pecho_agarre_ancho" to listOf(
+            "jalon_al_pecho_agarre_cerrado", "jalon_con_barra_en_v", "jalon_a_una_mano",
+            "dominadas_asistidas_con_banda", "pull_over_en_polea"
+        ),
+        "jalon_agarre_supino" to listOf(
+            "jalon_a_una_mano", "jalon_con_barra_en_v", "jalon_al_pecho_agarre_cerrado",
+            "dominadas_agarre_supino", "pull_over_en_polea_con_cuerda"
+        ),
+        "remo_en_polea_sentado" to listOf(
+            "remo_alto_en_maquina", "remo_en_polea_a_una_mano",
+            "remo_con_mancuernas_en_banco_inclinado", "remo_en_t_tumbado",
+            "remo_con_mancuerna_a_una_mano"
+        ),
+        "remo_iso_lateral_en_maquina" to listOf(
+            "remo_en_t_tumbado", "remo_alto_en_maquina", "remo_con_mancuerna_a_una_mano",
+            "remo_con_mancuernas_en_banco_inclinado", "remo_en_polea_a_una_mano"
+        ),
+        "dominadas" to listOf(
+            "dominadas_asistidas_con_banda", "jalon_al_pecho_agarre_ancho",
+            "jalon_agarre_supino"
+        ),
+        "press_de_hombro_en_maquina" to listOf(
+            "press_militar_en_maquina", "press_de_hombro_sentado_con_mancuernas",
+            "press_militar_en_multipower", "press_de_hombro_en_polea", "press_arnold"
+        ),
+        "elevacion_lateral_con_mancuernas" to listOf(
+            "elevacion_lateral_en_polea", "elevaciones_laterales_sentado",
+            "elevacion_lateral_en_polea_baja", "elevacion_en_plano_escapular",
+            "elevacion_lateral_en_polea_inclinado"
+        ),
+        "elevacion_en_plano_escapular" to listOf(
+            "elevacion_lateral_en_polea", "elevaciones_laterales_sentado",
+            "elevacion_lateral_en_polea_baja", "elevacion_lateral_con_mancuernas",
+            "elevacion_lateral_en_polea_inclinado"
+        ),
         "elevacion_lateral_en_polea" to listOf(
-            "elevacion_lateral_con_mancuernas",
-            "remo_al_menton_en_polea"
+            "elevacion_lateral_con_mancuernas", "elevaciones_laterales_sentado",
+            "elevacion_lateral_en_polea_baja", "elevacion_en_plano_escapular",
+            "elevacion_lateral_en_polea_inclinado"
         ),
-        "peso_muerto_rumano" to listOf("peso_muerto_rumano_en_multipower", "peso_muerto_rumano_con_mancuernas", "curl_femoral_tumbado"),
-        "dominadas" to listOf("dominadas_asistidas_con_banda", "jalon_al_pecho_agarre_ancho", "jalon_agarre_supino"),
-        "plancha_abdominal" to listOf("pallof_press", "crunch_en_maquina")
+        "face_pull" to listOf(
+            "aperturas_invertidas_en_maquina", "aperturas_posteriores_en_polea",
+            "pajaros_sentado", "aperturas_invertidas_con_mancuernas", "pajaros_tumbado"
+        ),
+        "aperturas_invertidas_en_maquina" to listOf(
+            "face_pull", "aperturas_posteriores_en_polea", "pajaros_sentado",
+            "aperturas_invertidas_con_mancuernas", "pajaros_tumbado"
+        ),
+        "aperturas_posteriores_en_polea" to listOf(
+            "face_pull", "aperturas_invertidas_en_maquina", "pajaros_sentado",
+            "aperturas_invertidas_con_mancuernas", "pajaros_tumbado"
+        ),
+        "extension_sobre_la_cabeza_con_cuerda" to listOf(
+            "extension_de_triceps_sentado_con_mancuerna",
+            "extension_de_triceps_de_pie_con_mancuerna",
+            "extension_de_triceps_con_mancuerna_a_una_mano",
+            "extension_de_triceps_con_barra_sobre_la_cabeza", "press_frances_con_barra_z"
+        ),
+        "extension_de_triceps_con_cuerda" to listOf(
+            "extension_de_triceps_en_polea", "extension_de_triceps_barra_v",
+            "extension_de_triceps_en_maquina", "extension_de_triceps_en_polea_a_una_mano",
+            "fondos_en_maquina"
+        ),
+        "curl_inclinado_con_mancuernas" to listOf(
+            "curl_de_biceps_en_polea", "curl_predicador_en_maquina", "curl_con_mancuernas",
+            "curl_con_barra_z", "curl_en_polea_a_una_mano"
+        ),
+        "curl_martillo" to listOf(
+            "curl_martillo_en_polea", "curl_martillo_inclinado", "curl_martillo_cruzado",
+            "curl_con_mancuernas", "curl_inverso_en_polea"
+        ),
+        "prensa_de_piernas" to listOf(
+            "hack_squat", "sentadilla_en_multipower", "prensa_con_pies_juntos",
+            "sentadilla_bulgara_con_mancuernas", "sentadilla_con_mancuernas"
+        ),
+        "sentadilla_goblet" to listOf(
+            "sentadilla_bulgara_con_mancuernas", "zancada_hacia_atras_con_mancuernas",
+            "hack_squat", "sentadilla_en_multipower", "subida_al_cajon_con_mancuernas"
+        ),
+        "extension_de_cuadriceps" to listOf(
+            "extension_de_cuadriceps_a_una_pierna", "hack_squat",
+            "sentadilla_bulgara_en_multipower", "prensa_con_pies_juntos",
+            "zancada_con_mancuernas"
+        ),
+        "curl_femoral_sentado" to listOf(
+            "curl_femoral_tumbado", "curl_femoral_de_pie", "elevacion_gluteo_femoral",
+            "peso_muerto_rumano_en_multipower", "curl_nordico"
+        ),
+        "curl_femoral_tumbado" to listOf(
+            "curl_femoral_de_pie", "curl_femoral_sentado", "elevacion_gluteo_femoral",
+            "peso_muerto_rumano_en_multipower", "curl_nordico"
+        ),
+        "peso_muerto_rumano" to listOf(
+            "peso_muerto_rumano_en_multipower", "peso_muerto_rumano_con_mancuernas",
+            "curl_femoral_tumbado"
+        ),
+        "peso_muerto_rumano_con_mancuernas" to listOf(
+            "peso_muerto_rumano_en_multipower", "peso_muerto_rumano",
+            "pull_through_en_polea", "elevacion_gluteo_femoral", "curl_femoral_sentado"
+        ),
+        "empuje_de_cadera_con_barra" to listOf(
+            "puente_de_gluteo_con_barra", "pull_through_en_polea",
+            "patada_de_gluteo_en_polea", "puente_de_gluteo_a_una_pierna", "puente_de_gluteo"
+        ),
+        "abductores_en_maquina" to listOf(
+            "patada_de_gluteo_en_polea", "pull_through_en_polea",
+            "puente_de_gluteo_a_una_pierna", "empuje_de_cadera_con_barra",
+            "puente_de_gluteo"
+        ),
+        "aductores_en_maquina" to listOf(
+            "aduccion_de_cadera_en_polea", "sentadilla_sumo_con_mancuerna", "peso_muerto_sumo"
+        ),
+        "elevacion_de_gemelos_de_pie" to listOf(
+            "elevacion_de_talones_en_multipower", "gemelos_en_prensa",
+            "elevacion_de_talones_con_mancuernas", "elevacion_de_talones_en_prensa",
+            "elevacion_de_gemelos_sentado"
+        ),
+        "gemelos_en_prensa" to listOf(
+            "elevacion_de_talones_en_prensa", "elevacion_de_talones_en_multipower",
+            "elevacion_de_talones_con_mancuernas", "elevacion_de_gemelos_de_pie",
+            "elevacion_de_gemelos_sentado"
+        ),
+        "crunch_en_maquina" to listOf(
+            "crunch_con_cuerda", "crunch_en_polea_sentado", "crunch_en_banco_declinado",
+            "elevacion_de_piernas_en_banco", "plancha_abdominal"
+        ),
+        "pallof_press" to listOf(
+            "press_pallof_con_rotacion", "plancha_lateral", "lenador_en_polea",
+            "bicho_muerto", "plancha_abdominal"
+        ),
+        "plancha_abdominal" to listOf(
+            "pallof_press", "bicho_muerto", "plancha_lateral", "crunch_en_maquina"
+        )
     )
 
     /** Parejas de movimientos opuestos: nunca uno como sustituto del otro. */
@@ -354,14 +487,15 @@ object ExerciseCatalog {
         "curl_femoral_tumbado" to "extension_de_cuadriceps",
         "extension_de_cuadriceps" to "curl_femoral_sentado",
         "curl_femoral_sentado" to "extension_de_cuadriceps",
-        // La elevación de puntas trabaja el tibial, justo lo contrario que los gemelos.
-        "elevacion_de_gemelos_de_pie" to "elevacion_de_puntas_en_multipower",
-        "elevacion_de_puntas_en_multipower" to "elevacion_de_gemelos_de_pie",
-        "elevacion_de_talones_en_multipower" to "elevacion_de_puntas_en_multipower",
-        "elevacion_de_puntas_en_multipower" to "elevacion_de_talones_en_multipower",
         "rotacion_externa_en_polea" to "rotacion_interna_en_polea",
         "rotacion_interna_en_polea" to "rotacion_externa_en_polea"
     )
+
+    /**
+     * Ejercicios sin sustituto ni equivalente. La elevación de puntas trabaja el tibial,
+     * justo lo contrario que los gemelos, aunque el catálogo la apunte como gemelos.
+     */
+    private val sinSustituto: Set<String> = setOf("elevacion_de_puntas_en_multipower")
 
     /**
      * Alternativas para cuando un ejercicio no se puede hacer: la máquina está
@@ -372,6 +506,7 @@ object ExerciseCatalog {
      */
     fun alternativesFor(id: String, limit: Int = 6): List<Exercise> {
         val origen = find(id) ?: return emptyList()
+        if (id in sinSustituto) return emptyList()
 
         fun puntuar(otro: Exercise): Int {
             var p = 0
@@ -392,7 +527,7 @@ object ExerciseCatalog {
 
         val calculadas = all
             .filter {
-                it.id != id &&
+                it.id != id && it.id !in sinSustituto &&
                     it.group == origen.group &&
                     it.isCardio == origen.isCardio &&
                     (id to it.id) !in opuestos &&

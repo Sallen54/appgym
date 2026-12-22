@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.alejandro.appgym.data.AppDatabase
 import com.alejandro.appgym.data.ExerciseCatalog
 import com.alejandro.appgym.data.GymRepository
+import com.alejandro.appgym.data.Routine
+import com.alejandro.appgym.data.RoutineItem
 import com.alejandro.appgym.data.SeedData
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -173,7 +175,7 @@ class GymRepositoryTest {
 
         val press = db.setDao().setsFor(s.id, "press_de_pecho_en_maquina")
         assertTrue("Sube 2,5 kg", press.all { it.weight == 32.5 })
-        assertTrue("Vuelve al bajo del rango", press.all { it.reps == 8 })
+        assertTrue("Las que saldrán con más peso", press.all { it.reps == 6 })
     }
 
     @Test
@@ -224,9 +226,9 @@ class GymRepositoryTest {
         repo.applyRoutine(s.id, entero.id)
 
         val series = db.setDao().observeForSession(s.id).first()
-        val remo = series.filter { it.exerciseId == "remo_ergometro" }
-        assertEquals(1, remo.size)
-        assertEquals(10, remo.first().minutes)
+        val bici = series.filter { it.exerciseId == "bicicleta_estatica" }
+        assertEquals(1, bici.size)
+        assertEquals(10, bici.first().minutes)
 
         val press = series.filter { it.exerciseId == "press_de_pecho_en_maquina" }
         assertEquals(3, press.size)
@@ -353,6 +355,75 @@ class GymRepositoryTest {
         val s = repo.sessionForDate(hoy)
         assertTrue(!s.restDay)
         assertEquals("Entrenamiento", s.title)
+    }
+
+    @Test
+    fun cambiar_un_ejercicio_sin_empezar_no_arrastra_el_peso() = runTest {
+        // 65 kg en la máquina no son 65 kg por mancuerna.
+        val antes = repo.sessionForDate(hoy.minusDays(7))
+        repo.addExerciseToSession(antes.id, "press_de_pecho_en_maquina")
+        db.setDao().setsFor(antes.id, "press_de_pecho_en_maquina").forEach {
+            repo.updateSet(it.copy(weight = 65.0, reps = 12, done = true))
+        }
+        val s = repo.sessionForDate(hoy)
+        repo.addExerciseToSession(s.id, "press_de_pecho_en_maquina")
+
+        repo.swapExercise(s.id, "press_de_pecho_en_maquina", "press_banca_con_mancuernas")
+
+        val nuevas = db.setDao().setsFor(s.id, "press_banca_con_mancuernas")
+        assertEquals(3, nuevas.size)
+        assertTrue("Sin historial, el peso se busca", nuevas.all { it.weight == 0.0 && !it.done })
+    }
+
+    @Test
+    fun cambiar_a_medias_deja_lo_hecho_en_su_ejercicio() = runTest {
+        val s = repo.sessionForDate(hoy)
+        repo.addExerciseToSession(s.id, "press_de_pecho_en_maquina")
+        val primera = db.setDao().setsFor(s.id, "press_de_pecho_en_maquina").first()
+        repo.updateSet(primera.copy(weight = 40.0, reps = 10, done = true))
+
+        repo.swapExercise(s.id, "press_de_pecho_en_maquina", "press_banca_en_multipower")
+
+        val hechas = db.setDao().setsFor(s.id, "press_de_pecho_en_maquina")
+        assertEquals(1, hechas.size)
+        assertTrue(hechas.first().done && hechas.first().weight == 40.0)
+        assertEquals(2, db.setDao().setsFor(s.id, "press_banca_en_multipower").size)
+    }
+
+    @Test
+    fun cambiar_siempre_cambia_la_rutina_en_su_sitio() = runTest {
+        repo.seedPlan()
+        val rutina = repo.observeRoutines().first().first { it.name == "Pierna B" }
+        repo.swapInRoutine(rutina.id, "sentadilla_goblet", "zancada_con_mancuernas")
+        val ids = repo.observeRoutineItems(rutina.id).first().map { it.exerciseId }
+        assertEquals("zancada_con_mancuernas", ids[1])
+        assertTrue("sentadilla_goblet" !in ids)
+    }
+
+    @Test
+    fun resembrar_actualiza_los_ejercicios_de_una_rutina_ya_instalada() = runTest {
+        val id = db.routineDao().insert(Routine(name = "Pierna B", planKey = "recomp"))
+        SeedData.anteriores.getValue("Pierna B").forEachIndexed { i, item ->
+            db.routineDao().insertItem(
+                RoutineItem(
+                    routineId = id, exerciseId = item.exerciseId, position = i, targetSets = item.sets,
+                    targetReps = item.reps, targetWeight = item.kg, targetMinutes = item.minutes,
+                    restSeconds = item.rest
+                )
+            )
+        }
+        repo.reseedPlan()
+        val ids = repo.observeRoutineItems(id).first().map { it.exerciseId }
+        assertEquals(SeedData.planNamed("Pierna B")!!.items.map { it.exerciseId }, ids)
+    }
+
+    @Test
+    fun un_cardio_suelto_es_un_solo_tramo_con_minutos() = runTest {
+        val s = repo.sessionForDate(hoy)
+        repo.addExerciseToSession(s.id, "eliptica")
+        val series = db.setDao().setsFor(s.id, "eliptica")
+        assertEquals(1, series.size)
+        assertTrue(series.first().minutes > 0 && series.first().reps == 0)
     }
 
     @Test

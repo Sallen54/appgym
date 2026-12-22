@@ -195,6 +195,33 @@ private fun RoutineItemCard(
 ) {
     val exercise = ExerciseCatalog.require(item.exerciseId)
     val accent = groupColor(exercise.group)
+    var confirmarQuitar by remember { mutableStateOf(false) }
+
+    if (confirmarQuitar) {
+        AlertDialog(
+            onDismissRequest = { confirmarQuitar = false },
+            containerColor = Surface2,
+            shape = MaterialTheme.shapes.large,
+            title = { Text("Quitar de la rutina", color = TextPrimary) },
+            text = {
+                Text(
+                    "«${exercise.name}» dejará de salir en esta rutina. Tu historial no se toca.",
+                    color = TextSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmarQuitar = false
+                    onDelete()
+                }) { Text("Quitar", color = Danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmarQuitar = false }) {
+                    Text("Cancelar", color = TextTertiary)
+                }
+            }
+        )
+    }
 
     AppCard(
         modifier = Modifier.padding(horizontal = Gutter, vertical = 6.dp),
@@ -221,11 +248,19 @@ private fun RoutineItemCard(
                         color = TextTertiary
                     )
                 }
-                Icon(
-                    Icons.Rounded.DeleteOutline, "Quitar",
-                    tint = TextTertiary,
-                    modifier = Modifier.size(18.dp).clickable(onClick = onDelete)
-                )
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable { confirmarQuitar = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.DeleteOutline, "Quitar",
+                        tint = TextTertiary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
 
             Spacer(Modifier.height(14.dp))

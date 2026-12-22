@@ -271,7 +271,7 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
                         ultimaSesion = ultima,
                         objetivo = item?.targetReps?.takeIf { it > 0 } ?: 12,
                         series = numSeries,
-                        pesoInicial = item?.targetWeight ?: 0.0,
+                        pesoInicial = item?.targetWeight ?: SeedData.pesoDePartida(bloque.exerciseId),
                         diasSinHacer = ultimaFecha?.let { hoy - it }
                     )
                 )
@@ -426,10 +426,29 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
         repo.setRestDay(_selectedDate.value, !actual)
     }
 
+    /** Un ejercicio recién cambiado que venía de la rutina: se ofrece dejarlo fijo. */
+    data class CambioReciente(val routineId: Long, val deId: String, val aId: String)
+
+    private val _cambioReciente = MutableStateFlow<CambioReciente?>(null)
+    val cambioReciente: StateFlow<CambioReciente?> = _cambioReciente.asStateFlow()
+
     fun swapExercise(fromId: String, toId: String) = viewModelScope.launch {
         val session = currentSession.value ?: return@launch
         repo.swapExercise(session.id, fromId, toId)
+        val rutina = session.routineId ?: return@launch
+        if (routineItems.value.any { it.routineId == rutina && it.exerciseId == fromId }) {
+            _cambioReciente.value = CambioReciente(rutina, fromId, toId)
+        }
     }
+
+    /** Pasa el último cambio también a la rutina. */
+    fun dejarCambioFijo() = viewModelScope.launch {
+        val cambio = _cambioReciente.value ?: return@launch
+        repo.swapInRoutine(cambio.routineId, cambio.deId, cambio.aId)
+        _cambioReciente.value = null
+    }
+
+    fun olvidarCambio() { _cambioReciente.value = null }
 
     /** Días marcados como descanso, para pintarlos en la tira. */
     val restDays: StateFlow<Set<Long>> = sessions

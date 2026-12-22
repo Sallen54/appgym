@@ -85,6 +85,35 @@ object Musculos {
         return r
     }
 
+    enum class Sentido { EMPUJE, TIRON, NINGUNO }
+
+    private val HOMBRO_QUE_TIRA = setOf(
+        "face_pull", "aperturas_invertidas_en_maquina", "aperturas_posteriores_en_polea",
+        "aperturas_invertidas_con_mancuernas", "pajaros_sentado", "pajaros_tumbado",
+        "aperturas_con_banda_elastica"
+    )
+    private val HOMBRO_NEUTRO = setOf(
+        "elevacion_lateral_con_mancuernas", "elevacion_lateral_en_polea",
+        "elevacion_lateral_en_polea_baja", "elevacion_lateral_en_polea_inclinado",
+        "elevaciones_laterales_sentado", "elevacion_en_plano_escapular",
+        "rotacion_externa_en_polea", "rotacion_interna_en_polea"
+    )
+
+    /**
+     * Si un ejercicio de torso empuja o tira, para el equilibrio del informe. No basta
+     * con el grupo: el hombro posterior tira, y las elevaciones laterales no hacen ni una
+     * cosa ni la otra. Contándolas como empuje, el propio plan parecía desequilibrado.
+     */
+    fun sentido(ejercicio: Exercise): Sentido = when {
+        ejercicio.id in HOMBRO_QUE_TIRA -> Sentido.TIRON
+        ejercicio.id in HOMBRO_NEUTRO -> Sentido.NINGUNO
+        ejercicio.group == "Pecho" || ejercicio.group == "Hombro" || ejercicio.group == "Tríceps" ->
+            Sentido.EMPUJE
+        ejercicio.group == "Espalda" || ejercicio.group == "Bíceps" || ejercicio.group == "Trapecio" ->
+            Sentido.TIRON
+        else -> Sentido.NINGUNO
+    }
+
     /** Escalón de color según las series por semana: 0 = nada … 5 = 12 o más. */
     fun nivel(seriesPorSemana: Double): Int = when {
         seriesPorSemana <= 0.0 -> 0

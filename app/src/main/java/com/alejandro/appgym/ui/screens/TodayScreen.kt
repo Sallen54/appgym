@@ -103,6 +103,7 @@ import com.alejandro.appgym.ui.theme.VoltBorder
 import com.alejandro.appgym.ui.theme.VoltBorderStrong
 import com.alejandro.appgym.ui.theme.accentColor
 import com.alejandro.appgym.util.Musculos
+import com.alejandro.appgym.util.Progresion
 import com.alejandro.appgym.util.clockText
 import com.alejandro.appgym.util.dayInitial
 import com.alejandro.appgym.util.distanceText
@@ -393,6 +394,8 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
             onDismiss = { cambiando = null },
             onElegir = {
                 cambiando = null
+                // Si estaba abierto a mano, que se abra el que entra en su lugar.
+                expandido = null
                 vm.swapExercise(exerciseId, it)
             },
             onVerTodos = {
@@ -757,7 +760,11 @@ private fun TarjetaEjercicio(
                     if (objetivo != null && !completado &&
                         (!exercise.isCardio || objetivo.nota.isNotBlank())
                     ) {
-                        BloqueObjetivo(objetivo, exercise.isCardio)
+                        BloqueObjetivo(
+                            objetivo = objetivo,
+                            cardio = exercise.isCardio,
+                            sinCarga = exercise.equipment == "Peso corporal"
+                        )
                         Spacer(Modifier.height(10.dp))
                     }
 
@@ -993,8 +1000,14 @@ private fun SerieActiva(
                 StepperField(
                     value = serie.weight.weightText(),
                     suffix = "kg",
-                    onDecrement = { onUpdate(serie.copy(weight = (serie.weight - 2.5).coerceAtLeast(0.0))) },
-                    onIncrement = { onUpdate(serie.copy(weight = serie.weight + 2.5)) },
+                    onDecrement = {
+                        val paso = Progresion.paso(porMancuerna, serie.weight, bajando = true)
+                        onUpdate(serie.copy(weight = (serie.weight - paso).coerceAtLeast(0.0)))
+                    },
+                    onIncrement = {
+                        val paso = Progresion.paso(porMancuerna, serie.weight, bajando = false)
+                        onUpdate(serie.copy(weight = serie.weight + paso))
+                    },
                     onValueChange = { onUpdate(serie.copy(weight = it.toWeightOrNull() ?: 0.0)) },
                     decimals = true,
                     modifier = Modifier.weight(1f)
@@ -1311,7 +1324,7 @@ private fun DialogoAlternativas(
                     )
                 } else {
                     Text(
-                        "Trabajan lo mismo. Se conservan tus series y el peso.",
+                        "Trabajan lo mismo. Las series que te faltan pasan al nuevo, con su peso.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextTertiary
                     )
@@ -1494,7 +1507,7 @@ private fun BotonRutina(
  * "La última vez: 12 kg × 12, 12, 12" que no se entendía.
  */
 @Composable
-private fun BloqueObjetivo(objetivo: Objetivo, cardio: Boolean) {
+private fun BloqueObjetivo(objetivo: Objetivo, cardio: Boolean, sinCarga: Boolean) {
     val s = objetivo.sugerencia
     val accent = MaterialTheme.colorScheme.primary
     Column(
@@ -1513,7 +1526,11 @@ private fun BloqueObjetivo(objetivo: Objetivo, cardio: Boolean) {
                 val cambio = s.cambioKg
                 DatoObjetivo(
                     etiqueta = "Peso",
-                    valor = if (s.kg > 0) "${s.kg.weightText()} kg" else "Sin peso",
+                    valor = when {
+                        s.kg > 0 -> "${s.kg.weightText()} kg"
+                        sinCarga -> "Sin peso"
+                        else -> "A probar"
+                    },
                     modifier = Modifier.weight(1.1f),
                     nota = when {
                         s.primeraVez && s.kg > 0 -> "referencia"

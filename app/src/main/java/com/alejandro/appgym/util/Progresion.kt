@@ -7,9 +7,15 @@ import com.alejandro.appgym.data.SetEntry
  * Peso y repeticiones sugeridos para la próxima sesión de un ejercicio.
  *
  * Usa la doble progresión, que es lo que hacen las apps serias y los entrenadores
- * con gente que entrena sola: se trabaja en un rango (10-12, por ejemplo). Mientras
- * no completes todas las series en el número alto, repites peso e intentas sumar
- * repeticiones. Cuando lo consigues, subes peso y vuelves al número bajo.
+ * con gente que entrena sola: mientras no completes todas las series en el número alto,
+ * repites peso e intentas sumar repeticiones. Cuando lo consigues, subes peso y vuelves
+ * a hacer menos.
+ *
+ * El detalle que importa es cuánto pesa el siguiente escalón. De 60 a 62,5 kg es un 4 %
+ * y se pierde una repetición; de 6 a 8 kg es un 33 % y quien hacía 15 hace 5. Por eso
+ * las repeticiones que se piden al subir salen de lo que hiciste (fórmula de Epley), y
+ * si el salto es muy grande antes se piden más repeticiones con el mismo peso. Sumar
+ * repeticiones hace crecer igual que sumar kilos (Plotkin et al., PeerJ 2022).
  *
  * Es código puro, sin Room ni Android, para poder probarlo en la JVM.
  */
@@ -65,15 +71,49 @@ object Progresion {
     const val DIAS_PARON = 21L
     const val DIAS_PARON_LARGO = 60L
 
+    /**
+     * Parte del objetivo que hay que poder hacer con un peso para que valga: 6 de 10, 8 de
+     * 12, 9 de 15. Por debajo no se sube a él, y si ya se está en él, se baja.
+     */
+    private const val SUELO = 0.6
+
+    /** Por grande que sea el salto, no se piden más repeticiones que estas antes de subir. */
+    private const val TOPE_REPS = 25
+
     /** El rango va del objetivo menos dos al objetivo: 12 → 10-12. */
     fun repsMin(objetivo: Int): Int = (objetivo - 2).coerceAtLeast(1)
 
-    /** Cuánto subir de una vez según el material. */
-    fun incremento(ejercicio: Exercise?): Double = when {
+    /**
+     * Cuánto subir de una vez según el material. Las mancuernas van de kilo en kilo hasta
+     * 10 y de dos en dos a partir de ahí.
+     */
+    fun incremento(ejercicio: Exercise?, peso: Double): Double = when {
         ejercicio == null -> 2.5
-        ejercicio.equipment == "Mancuernas" -> 2.0
+        ejercicio.equipment == "Mancuernas" -> if (peso < 10) 1.0 else 2.0
         ejercicio.group == "Pierna" && ejercicio.equipment == "Máquina" -> 5.0
         else -> 2.5
+    }
+
+    /** Lo que mueven los botones − y + del peso: con mancuernas, a la siguiente que existe. */
+    fun paso(mancuerna: Boolean, peso: Double, bajando: Boolean): Double = when {
+        !mancuerna -> 2.5
+        peso < 10 || (bajando && peso <= 10) -> 1.0
+        else -> 2.0
+    }
+
+    /** Repeticiones que saldrían con [nuevo] kg a quien hace [reps] con [peso] kg (Epley). */
+    internal fun repsCon(reps: Int, peso: Double, nuevo: Double): Int =
+        kotlin.math.floor(30 * (peso * (1 + reps / 30.0) / nuevo - 1) + 1e-6).toInt()
+
+    /**
+     * Repeticiones que hay que completar en todas las series antes de subir de [peso] a
+     * [nuevo]. Si el salto es normal, el [objetivo]; si es grande, las que hagan falta
+     * para no quedarse muy por debajo con el peso nuevo.
+     */
+    internal fun metaParaSubir(objetivo: Int, peso: Double, nuevo: Double): Int {
+        var reps = objetivo
+        while (reps < TOPE_REPS && repsCon(reps, peso, nuevo) < objetivo * SUELO) reps++
+        return reps
     }
 
     /**
@@ -105,6 +145,8 @@ object Progresion {
                     pesoInicial > 0 ->
                         "Primera vez: ${pesoInicial.weightText()} kg es una referencia. Ajústalo en la " +
                             "primera serie hasta que las últimas repeticiones cuesten, sin perder la técnica."
+                    ejercicio?.equipment == "Peso corporal" ->
+                        "Primera vez: haz las que puedas sin perder la técnica, hasta $objetivo."
                     else -> "Primera vez: busca un peso con el que llegar a $objetivo te cueste, " +
                         "sin perder la técnica."
                 }
@@ -116,7 +158,8 @@ object Progresion {
         val peso = hechas.maxOf { it.weight }
         val deTrabajo = hechas.filter { it.weight == peso }
         val repsHechas = deTrabajo.map { it.reps }
-        val completo = deTrabajo.size >= series && deTrabajo.all { it.reps >= objetivo }
+        val peor = repsHechas.min()
+        val todasLasSeries = deTrabajo.size >= series
         val antes = ultimaVez(peso, repsHechas)
 
         // Ejercicios sin carga (flexiones, elevación de piernas): se progresa en reps.
@@ -126,17 +169,19 @@ object Progresion {
                 repsMin = min,
                 repsMax = objetivo,
                 pesoAnterior = 0.0,
-                motivo = if (completo) "$antes Las completaste todas: hazlas más lentas para que cuesten más."
+                motivo = if (todasLasSeries && peor >= objetivo)
+                    "$antes Las completaste todas: hazlas más lentas para que cuesten más."
                 else "$antes Hoy intenta sacar alguna más."
             )
         }
+
+        val paso = incremento(ejercicio, peso)
 
         // Tras un parón, volver al último peso es pedir una lesión o unas agujetas de
         // una semana. Se rebaja un 10 % a partir de tres semanas y un 20 % a partir
         // de dos meses, redondeando al salto de placa más cercano (hacia abajo se
         // rebajaba dos veces: 40 kg al 80 % daba 30 en vez de 32,5).
         if (diasSinHacer != null && diasSinHacer >= DIAS_PARON) {
-            val paso = incremento(ejercicio)
             val factor = if (diasSinHacer >= DIAS_PARON_LARGO) 0.8 else 0.9
             val rebajado = (kotlin.math.round(peso * factor / paso) * paso)
                 .coerceAtLeast(paso)
@@ -150,38 +195,72 @@ object Progresion {
                 pesoAnterior = peso,
                 motivo = "Hace $semanas semanas que no lo haces (la última vez, " +
                     "${peso.weightText()} kg). Hoy algo menos para volver con calma; " +
-                    "en un par de sesiones la app te devuelve donde estabas."
+                    "en unas sesiones estarás donde lo dejaste."
             )
         }
 
-        if (completo) {
-            val nuevo = peso + incremento(ejercicio)
+        // Muy lejos del rango hasta en la mejor serie: el peso era demasiado. Pasa sobre
+        // todo la primera vez, cuando se elige a ojo.
+        val mejor = repsHechas.max()
+        if (mejor < objetivo * SUELO) {
+            val justo = kotlin.math.round(peso * (1 + mejor / 30.0) / (1 + min / 30.0) / paso) * paso
+            if (justo >= paso && justo < peso) {
+                return Sugerencia(
+                    kg = justo,
+                    repsMin = min,
+                    repsMax = objetivo,
+                    pesoAnterior = peso,
+                    motivo = "$antes Era demasiado peso: hoy baja a ${justo.weightText()} kg y " +
+                        "busca llegar a $min."
+                )
+            }
+        }
+
+        val nuevo = peso + paso
+        val meta = metaParaSubir(objetivo, peso, nuevo)
+
+        if (todasLasSeries && peor >= meta) {
+            val esperadas = repsCon(peor, peso, nuevo).coerceIn(1, min)
             return Sugerencia(
                 kg = nuevo,
-                repsMin = min,
+                repsMin = esperadas,
                 repsMax = objetivo,
                 sube = true,
                 pesoAnterior = peso,
                 motivo = "$antes Las completaste todas, así que hoy subes a ${nuevo.weightText()} kg. " +
-                    "Con más peso es normal hacer menos: con llegar a $min, bien."
+                    "Con más peso es normal hacer menos: con llegar a $esperadas, bien."
+            )
+        }
+
+        if (todasLasSeries && peor >= objetivo) {
+            return Sugerencia(
+                kg = peso,
+                repsMin = peor + 1,
+                repsMax = meta,
+                pesoAnterior = peso,
+                motivo = "$antes Pasar a ${nuevo.weightText()} kg es un salto grande, así que hoy " +
+                    "repite peso y haz alguna más: cuando llegues a $meta en todas, subes."
             )
         }
 
         return Sugerencia(
             kg = peso,
-            repsMin = min,
+            repsMin = minOf(min, peor + 1),
             repsMax = objetivo,
             pesoAnterior = peso,
             motivo = "$antes Hoy el mismo peso: intenta sacar alguna repetición más."
         )
     }
 
-    /** Repeticiones con las que arrancar las series: una más que la última vez, dentro del rango. */
+    /**
+     * Repeticiones con las que vienen rellenas las series: las que toca intentar en la
+     * peor de ellas. Nunca más de una por encima de lo que ya se hizo.
+     */
     fun repsDeArranque(s: Sugerencia, ultimaSesion: List<SetEntry>): Int {
         if (s.primeraVez || s.vuelta) return s.repsMax
-        if (s.sube) return s.repsMin
-        val ultima = ultimaSesion.filter { it.done && it.weight == s.kg }.minOfOrNull { it.reps }
+        if (s.pesoAnterior != null && s.kg != s.pesoAnterior) return s.repsMin
+        val peor = ultimaSesion.filter { it.done && it.reps > 0 && it.weight == s.kg }.minOfOrNull { it.reps }
             ?: return s.repsMin
-        return (ultima + 1).coerceIn(s.repsMin, s.repsMax)
+        return (peor + 1).coerceAtMost(s.repsMax)
     }
 }

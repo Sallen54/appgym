@@ -217,9 +217,10 @@ object ReportBuilder {
             }
 
             // Los dos equilibrios que más se descuidan entrenando solo.
-            val seriesDe = { g: String -> porGrupo.firstOrNull { it.first == g }?.second?.size ?: 0 }
-            val empuje = seriesDe("Pecho") + seriesDe("Hombro") + seriesDe("Tríceps")
-            val tiron = seriesDe("Espalda") + seriesDe("Bíceps") + seriesDe("Trapecio")
+            val sentidos = done.filter { it.weight > 0 }
+                .map { Musculos.sentido(ExerciseCatalog.require(it.exerciseId)) }
+            val empuje = sentidos.count { it == Musculos.Sentido.EMPUJE }
+            val tiron = sentidos.count { it == Musculos.Sentido.TIRON }
             if (empuje > 0 || tiron > 0) {
                 line()
                 line("  Empuje $empuje series / tirón $tiron series" + equilibrio(empuje, tiron))

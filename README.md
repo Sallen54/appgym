@@ -73,7 +73,10 @@ Si en la bienvenida eliges empezar con plan, se carga **Grasa y tono**
 sin días fijos. Cada día pulsas la que toca (la app marca la que más tiempo llevas sin
 hacer, que va alternando torso y pierna) y te sale qué hacer: series, repeticiones y
 kilos sugeridos según lo que hiciste la última vez (`util/Progresion.kt`). Yendo 4 días,
-cada músculo se trabaja dos veces por semana.
+cada músculo se trabaja dos veces por semana, con ejercicios distintos en cada una.
+
+Para variar, «Cambiar por otro» en cualquier ejercicio y, si te convence, «Cambiar siempre»
+lo deja en la rutina.
 
 Los consejos están dentro de la app, en **Rutinas → Consejos**: cómo funcionan los kilos sugeridos, cómo elegir cada día, comida y qué esperar. Los textos viven en `data/PlanGuide.kt`. Para cambiarlo, edita `SeedData.kt` y sube
 `VERSION`: la app sustituye las rutinas automáticas sin tocar las que hayas creado tú.

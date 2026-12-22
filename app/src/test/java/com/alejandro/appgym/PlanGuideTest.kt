@@ -76,6 +76,53 @@ class PlanGuideTest {
     }
 
     @Test
+    fun `las cuatro rutinas no repiten ningun ejercicio de fuerza`() {
+        val ids = divididas.flatMap { it.items }.map { it.exerciseId }
+            .filter { !ExerciseCatalog.find(it)!!.isCardio }
+        assertEquals(ids.size, ids.toSet().size)
+    }
+
+    @Test
+    fun `cada grupo se trabaja con dos ejercicios distintos o mas`() {
+        val porGrupo = mutableMapOf<String, MutableSet<String>>()
+        divididas.flatMap { it.items }.mapNotNull { ExerciseCatalog.find(it.exerciseId) }
+            .filter { !it.isCardio }
+            .forEach { ex ->
+                Musculos.reparto(ex).filterValues { it == 1.0 }.keys
+                    .forEach { g -> porGrupo.getOrPut(g) { mutableSetOf() } += ex.id }
+            }
+        listOf("Pecho", "Espalda", "Hombros", "Cuádriceps", "Femorales", "Glúteos",
+            "Bíceps", "Tríceps", "Gemelos", "Abdomen").forEach {
+            assertTrue("«$it» solo tiene ${porGrupo[it]}", (porGrupo[it]?.size ?: 0) >= 2)
+        }
+    }
+
+    @Test
+    fun `ninguna rutina con torso empuja bastante mas de lo que tira`() {
+        plan.days.filter { it.name.startsWith("Torso") || it.name == "Cuerpo entero" }.forEach { dia ->
+            fun series(s: Musculos.Sentido) = dia.items
+                .filter { Musculos.sentido(ExerciseCatalog.find(it.exerciseId)!!) == s }
+                .sumOf { it.sets }
+            val empuje = series(Musculos.Sentido.EMPUJE)
+            val tiron = series(Musculos.Sentido.TIRON)
+            assertTrue("«${dia.name}»: empuje $empuje, tirón $tiron", tiron >= empuje)
+        }
+    }
+
+    @Test
+    fun `el hombro lateral se trabaja los dos dias de torso`() {
+        // El catálogo solo dice «Hombros», así que el recuento por grupo no lo ve.
+        listOf("Torso A", "Torso B").forEach { nombre ->
+            assertTrue(
+                nombre,
+                plan.days.first { it.name == nombre }.items.any {
+                    it.exerciseId.startsWith("elevacion_lateral") || it.exerciseId == "elevacion_en_plano_escapular"
+                }
+            )
+        }
+    }
+
+    @Test
     fun `cada rutina tiene ejercicios y foco`() {
         SeedData.plans.forEach { dia ->
             assertTrue("«${dia.name}» sin ejercicios", dia.items.isNotEmpty())

@@ -1,5 +1,7 @@
 package com.alejandro.appgym.data
 
+import com.alejandro.appgym.util.ActualizarPlan
+import com.alejandro.appgym.util.ActualizarPlan.comoItem
 import com.alejandro.appgym.util.Progresion
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -10,6 +12,11 @@ class GymRepository(
     private val routines: RoutineDao,
     private val bodyWeight: BodyWeightDao
 ) {
+
+    private companion object {
+        /** Con lo que empieza un cardio suelto que no se ha hecho nunca. */
+        const val MINUTOS_CARDIO = 10
+    }
 
     /* ---------------- Peso corporal ---------------- */
 
@@ -65,23 +72,25 @@ class GymRepository(
             return
         }
         val pos = sets.maxPosition(sessionId) + 1
-        // Mismo cálculo que la tarjeta (GymViewModel.objetivos), con el 3 × 10-12
-        // genérico de los ejercicios sueltos: si no, la tarjeta sugería un peso y
-        // las series venían rellenas con otro.
-        val dia = sessions.findById(sessionId)?.date?.let { LocalDate.ofEpochDay(it) } ?: LocalDate.now()
-        val ultima = lastSession(exerciseId, dia)
-        val fechaUltima = ultima.firstOrNull()?.let { sessions.findById(it.sessionId)?.date }
-        val sugerencia = Progresion.sugerir(
-            ejercicio = ExerciseCatalog.find(exerciseId),
-            ultimaSesion = ultima,
-            objetivo = reps.takeIf { it > 0 } ?: 12,
+        if (ExerciseCatalog.find(exerciseId)?.isCardio == true) {
+            // Un tramo de cardio, con los minutos de la última vez: tres series de cinta
+            // no tienen sentido.
+            val minutos = sets.lastDone(exerciseId)?.minutes?.takeIf { it > 0 } ?: MINUTOS_CARDIO
+            sets.insert(
+                SetEntry(
+                    sessionId = sessionId, exerciseId = exerciseId, position = pos,
+                    setNumber = 1, reps = 0, weight = 0.0, minutes = minutos
+                )
+            )
+            return
+        }
+        val (w, r) = arranque(
+            dia = diaDe(sessionId),
+            exerciseId = exerciseId,
             series = setsCount,
-            pesoInicial = weight,
-            diasSinHacer = fechaUltima?.let { dia.toEpochDay() - it }
+            objetivo = reps.takeIf { it > 0 } ?: 12,
+            pesoInicial = if (weight > 0) weight else SeedData.pesoDePartida(exerciseId)
         )
-        val w = sugerencia.kg
-        val r = if (ultima.isEmpty() && weight == 0.0) reps
-        else Progresion.repsDeArranque(sugerencia, ultima)
         sets.insertAll(
             (1..setsCount).map {
                 SetEntry(
@@ -94,6 +103,34 @@ class GymRepository(
                 )
             }
         )
+    }
+
+    private suspend fun diaDe(sessionId: Long): LocalDate =
+        sessions.findById(sessionId)?.date?.let { LocalDate.ofEpochDay(it) } ?: LocalDate.now()
+
+    /**
+     * Peso y repeticiones con los que se rellenan las series de un ejercicio ese día. Es
+     * el mismo cálculo que hace la tarjeta (GymViewModel.objetivos): si no, sugería un
+     * peso y las series venían con otro.
+     */
+    private suspend fun arranque(
+        dia: LocalDate,
+        exerciseId: String,
+        series: Int,
+        objetivo: Int,
+        pesoInicial: Double
+    ): Pair<Double, Int> {
+        val ultima = lastSession(exerciseId, dia)
+        val fechaUltima = ultima.firstOrNull()?.let { sessions.findById(it.sessionId)?.date }
+        val sugerencia = Progresion.sugerir(
+            ejercicio = ExerciseCatalog.find(exerciseId),
+            ultimaSesion = ultima,
+            objetivo = objetivo,
+            series = series,
+            pesoInicial = pesoInicial,
+            diasSinHacer = fechaUltima?.let { dia.toEpochDay() - it }
+        )
+        return sugerencia.kg to Progresion.repsDeArranque(sugerencia, ultima)
     }
 
     suspend fun addSet(sessionId: Long, exerciseId: String) {
@@ -174,28 +211,60 @@ class GymRepository(
     }
 
     /**
-     * Cambia un ejercicio por otro conservando series, repeticiones y peso.
-     * Útil cuando la máquina está ocupada o el movimiento te molesta.
+     * Cambia un ejercicio por otro en la sesión: la máquina está ocupada, el movimiento
+     * molesta o apetece variar.
+     *
+     * Las series hechas se quedan en el ejercicio con el que se hicieron. Las que faltan
+     * pasan al nuevo con el peso que le toca a él: antes se copiaba el del viejo, y 30 kg
+     * de una máquina se convertían en 30 kg en cada mancuerna. Si ya estaban todas hechas
+     * es que se apuntó en el ejercicio equivocado, y entonces sí se pasa todo tal cual.
      */
     suspend fun swapExercise(sessionId: Long, fromId: String, toId: String) {
         if (fromId == toId) return
         val actuales = sets.setsFor(sessionId, fromId)
         if (actuales.isEmpty()) return
-        // Si el destino ya estaba en el día, se fusionan renumerando.
+        val pendientes = actuales.filter { !it.done }
+        // Si el destino ya estaba en el día, se fusionan siguiendo su numeración.
         val yaHabia = sets.setsFor(sessionId, toId)
-        val base = yaHabia.size
+        val base = yaHabia.maxOfOrNull { it.setNumber } ?: 0
         val posicion = yaHabia.firstOrNull()?.position ?: actuales.first().position
-        sets.deleteExercise(sessionId, fromId)
-        sets.insertAll(
-            actuales.mapIndexed { i, serie ->
-                serie.copy(
-                    id = 0,
+
+        val pasan = when {
+            pendientes.isEmpty() -> actuales
+            // Entre máquinas de cardio se conservan los minutos.
+            ExerciseCatalog.find(toId)?.isCardio == true ->
+                pendientes.map { it.copy(weight = 0.0, reps = 0) }
+            else -> {
+                val (kg, reps) = arranque(
+                    dia = diaDe(sessionId),
                     exerciseId = toId,
-                    position = posicion,
-                    setNumber = base + i + 1
+                    series = pendientes.size,
+                    objetivo = 12,
+                    pesoInicial = SeedData.pesoDePartida(toId)
                 )
+                pendientes.map { it.copy(weight = kg, reps = reps, minutes = 0) }
+            }
+        }
+        pendientes.ifEmpty { actuales }.forEach { sets.delete(it) }
+        sets.insertAll(
+            pasan.mapIndexed { i, serie ->
+                serie.copy(id = 0, exerciseId = toId, position = posicion, setNumber = base + i + 1)
             }
         )
+    }
+
+    /** Hace el cambio también en la rutina, para que salga así las próximas veces. */
+    suspend fun swapInRoutine(routineId: Long, fromId: String, toId: String) {
+        val items = routines.itemsOf(routineId)
+        val viejo = items.firstOrNull { it.exerciseId == fromId } ?: return
+        if (items.any { it.exerciseId == toId }) {
+            routines.deleteItem(viejo)
+        } else {
+            // La nota hablaba del ejercicio que se va.
+            routines.updateItem(
+                viejo.copy(exerciseId = toId, targetWeight = SeedData.pesoDePartida(toId), note = "")
+            )
+        }
     }
 
     /** Vacía el día: borra todas las series y desvincula la rutina. */
@@ -234,9 +303,10 @@ class GymRepository(
     }
 
     /**
-     * Inserta el plan actual. Si una rutina ya existe por nombre, no se duplica pero
-     * sí se actualizan sus datos de cabecera (color): si no, un cambio en el plan
-     * nunca llegaría a quien ya tiene la rutina creada.
+     * Inserta el plan actual. Si una rutina ya existe por nombre, no se duplica: se pone
+     * al día sin pisar lo que haya cambiado el usuario (ver [ActualizarPlan]). Antes solo
+     * se actualizaba el color, así que un ejercicio nuevo no llegaba a quien ya tenía la
+     * rutina.
      */
     suspend fun seedPlan() {
         for (plan in SeedData.plans) {
@@ -245,25 +315,26 @@ class GymRepository(
                 routines.update(
                     existente.copy(planKey = plan.key, dayHint = "", accent = plan.accent)
                 )
+                // Sin clave de plan es una hecha a mano que se llama igual: no se toca.
+                if (existente.planKey.isNotBlank()) {
+                    val cambios = ActualizarPlan.mezclar(
+                        routineId = existente.id,
+                        antes = SeedData.anteriores[plan.name].orEmpty(),
+                        ahora = routines.itemsOf(existente.id),
+                        nuevo = plan.items
+                    )
+                    cambios.borrar.forEach { routines.deleteItem(it) }
+                    cambios.guardar.forEach {
+                        if (it.id == 0L) routines.insertItem(it) else routines.updateItem(it)
+                    }
+                }
                 continue
             }
             val routineId = routines.insert(
                 Routine(name = plan.name, planKey = plan.key, dayHint = "", accent = plan.accent)
             )
             plan.items.forEachIndexed { index, item ->
-                routines.insertItem(
-                    RoutineItem(
-                        routineId = routineId,
-                        exerciseId = item.exerciseId,
-                        position = index,
-                        targetSets = item.sets,
-                        targetReps = item.reps,
-                        targetWeight = item.kg,
-                        targetMinutes = item.minutes,
-                        restSeconds = item.rest,
-                        note = item.note
-                    )
-                )
+                routines.insertItem(item.comoItem(routineId).copy(position = index))
             }
         }
     }
@@ -278,24 +349,17 @@ class GymRepository(
      */
     suspend fun applyRoutine(sessionId: Long, routineId: Long) {
         val items = routines.itemsOf(routineId)
-        val dia = sessions.findById(sessionId)?.date?.let { LocalDate.ofEpochDay(it) }
-            ?: LocalDate.now()
+        val dia = diaDe(sessionId)
         var pos = sets.maxPosition(sessionId) + 1
         val entries = mutableListOf<SetEntry>()
         for (item in items) {
             if (sets.countFor(sessionId, item.exerciseId) > 0) continue
-            val ultima = lastSession(item.exerciseId, dia)
-            val fechaUltima = ultima.firstOrNull()?.let { sessions.findById(it.sessionId)?.date }
-            val sugerencia = Progresion.sugerir(
-                ejercicio = ExerciseCatalog.find(item.exerciseId),
-                ultimaSesion = ultima,
-                objetivo = item.targetReps,
-                series = item.targetSets,
-                pesoInicial = item.targetWeight,
-                diasSinHacer = fechaUltima?.let { dia.toEpochDay() - it }
-            )
-            val peso = sugerencia.kg
-            val reps = if (item.targetReps > 0) Progresion.repsDeArranque(sugerencia, ultima) else 0
+            // El cardio no lleva repeticiones ni kilos: solo minutos.
+            val (peso, reps) = if (item.targetReps > 0) {
+                arranque(dia, item.exerciseId, item.targetSets, item.targetReps, item.targetWeight)
+            } else {
+                item.targetWeight to 0
+            }
             repeat(item.targetSets) { i ->
                 entries += SetEntry(
                     sessionId = sessionId,

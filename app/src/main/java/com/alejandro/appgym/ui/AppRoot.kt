@@ -104,6 +104,7 @@ fun AppRoot() {
 
     val snackbar = remember { SnackbarHostState() }
     val borrada by vm.ultimaBorrada.collectAsStateWithLifecycle()
+    val cambio by vm.cambioReciente.collectAsStateWithLifecycle()
     val bienvenidaHecha by vm.onboarded.collectAsStateWithLifecycle()
     val descanso by vm.descanso.collectAsStateWithLifecycle()
 
@@ -118,6 +119,19 @@ fun AppRoot() {
             duration = SnackbarDuration.Short
         )
         if (res == SnackbarResult.ActionPerformed) vm.deshacerBorrado() else vm.descartarDeshacer()
+    }
+
+    // Cambiar un ejercicio vale para esa sesión: aquí se ofrece dejarlo en la rutina,
+    // que es la forma de variar el plan sin tener que editarla.
+    LaunchedEffect(cambio) {
+        if (cambio == null) return@LaunchedEffect
+        val res = snackbar.showSnackbar(
+            message = "Cambiado solo por esta vez",
+            actionLabel = "Cambiar siempre",
+            withDismissAction = false,
+            duration = SnackbarDuration.Long
+        )
+        if (res == SnackbarResult.ActionPerformed) vm.dejarCambioFijo() else vm.olvidarCambio()
     }
 
     // En una instalación nueva no hay app que enseñar hasta que se conteste la
