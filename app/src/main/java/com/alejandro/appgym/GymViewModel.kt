@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.alejandro.appgym.data.AppDatabase
 import com.alejandro.appgym.data.BodyWeight
+import com.alejandro.appgym.data.Estiramientos
 import com.alejandro.appgym.data.ExerciseBlock
 import com.alejandro.appgym.data.ExerciseCatalog
 import com.alejandro.appgym.data.GymRepository
@@ -450,6 +451,62 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
         repo.applyRoutine(session.id, routineId)
     }
 
+    /* ---------------- Estiramientos en casa ---------------- */
+
+    /**
+     * Van aparte de las sesiones: no son un entreno y no deben contar como día entrenado
+     * ni salir en el mapa de músculos. Lo único que hay que recordar es qué días se
+     * hicieron, así que tienen su propio archivo de preferencias (que sí entra en la copia
+     * de seguridad, ver res/xml) y no hace falta migrar la base de datos.
+     */
+    private val prefsEstirar =
+        app.getSharedPreferences("estiramientos", android.content.Context.MODE_PRIVATE)
+
+    private val _diasEstirados = MutableStateFlow(
+        prefsEstirar.getStringSet(KEY_ESTIRAR_DIAS, null).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+    )
+
+    /** Días (epochDay) en los que se hicieron. */
+    val diasEstirados: StateFlow<Set<Long>> = _diasEstirados.asStateFlow()
+
+    fun marcarEstirado(dia: LocalDate, hecho: Boolean) {
+        val d = dia.toEpochDay()
+        val dias = if (hecho) _diasEstirados.value + d else _diasEstirados.value - d
+        _diasEstirados.value = dias
+        prefsEstirar.edit().putStringSet(KEY_ESTIRAR_DIAS, dias.map { it.toString() }.toSet()).apply()
+    }
+
+    private val _segundosEstirar = MutableStateFlow(
+        prefsEstirar.getInt(KEY_ESTIRAR_SEGUNDOS, 0).takeIf { it in Estiramientos.SEGUNDOS }
+            ?: Estiramientos.SEGUNDOS.first()
+    )
+
+    /** Cuánto se aguanta cada estiramiento. */
+    val segundosEstirar: StateFlow<Int> = _segundosEstirar.asStateFlow()
+
+    fun elegirSegundosEstirar(segundos: Int) {
+        _segundosEstirar.value = segundos
+        prefsEstirar.edit().putInt(KEY_ESTIRAR_SEGUNDOS, segundos).apply()
+    }
+
+    /**
+     * Si la tarjeta sale en Hoy. A quien ya usaba la app le sale; quien la instala nueva
+     * los tiene en Rutinas y decide, porque no todo el mundo los necesita. Se guarda la
+     * primera vez para que no cambie sola al terminar la bienvenida.
+     */
+    private val _estirarEnHoy = MutableStateFlow(
+        if (prefsEstirar.contains(KEY_ESTIRAR_EN_HOY)) prefsEstirar.getBoolean(KEY_ESTIRAR_EN_HOY, false)
+        else prefs.contains(KEY_SEED_VERSION).also { ensenar ->
+            prefsEstirar.edit().putBoolean(KEY_ESTIRAR_EN_HOY, ensenar).apply()
+        }
+    )
+    val estirarEnHoy: StateFlow<Boolean> = _estirarEnHoy.asStateFlow()
+
+    fun ensenarEstirarEnHoy(si: Boolean) {
+        _estirarEnHoy.value = si
+        prefsEstirar.edit().putBoolean(KEY_ESTIRAR_EN_HOY, si).apply()
+    }
+
     /* ---------------- Rutinas ---------------- */
 
     fun createRoutine(name: String, dayHint: String, accent: Int, onCreated: (Long) -> Unit = {}) =
@@ -478,6 +535,10 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_AGE = "perfil_edad"
         private const val KEY_ACTIVE_PLAN = "plan_activo"
         private const val KEY_ONBOARDED = "bienvenida_hecha"
+
+        private const val KEY_ESTIRAR_DIAS = "dias"
+        private const val KEY_ESTIRAR_SEGUNDOS = "segundos"
+        private const val KEY_ESTIRAR_EN_HOY = "en_hoy"
 
         /** Descanso entre series para ejercicios añadidos sueltos, sin rutina. */
         private const val DESCANSO_POR_DEFECTO = 90

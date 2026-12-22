@@ -25,3 +25,6 @@ Thumbs.db
 
 # Documentos personales: no van al repositorio público
 Plan-*.pdf
+
+# Python (herramientas/)
+__pycache__/

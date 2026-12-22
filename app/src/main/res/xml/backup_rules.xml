@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <include domain="database" path="." />
+    <!-- Los días de estiramientos no están en la base de datos. -->
+    <include domain="sharedpref" path="estiramientos.xml" />
 </full-backup-content>

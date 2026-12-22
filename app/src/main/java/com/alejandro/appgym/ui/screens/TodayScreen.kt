@@ -74,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.alejandro.appgym.GymViewModel
 import com.alejandro.appgym.Objetivo
+import com.alejandro.appgym.data.Estiramientos
 import com.alejandro.appgym.data.ExerciseBlock
 import com.alejandro.appgym.data.ExerciseCatalog
 import com.alejandro.appgym.data.SeedData
@@ -123,6 +124,9 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
     val perfil by vm.profile.collectAsStateWithLifecycle()
     val objetivos by vm.objetivos.collectAsStateWithLifecycle()
     val sesiones by vm.sessions.collectAsStateWithLifecycle()
+    val estirarEnHoy by vm.estirarEnHoy.collectAsStateWithLifecycle()
+    val diasEstirados by vm.diasEstirados.collectAsStateWithLifecycle()
+    val segundosEstirar by vm.segundosEstirar.collectAsStateWithLifecycle()
     val accent = MaterialTheme.colorScheme.primary
 
     var showTimes by remember { mutableStateOf(false) }
@@ -182,6 +186,24 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
         if (!state.isEmpty) {
             item { Spacer(Modifier.height(16.dp)) }
             item { ResumenSesion(state.doneSets, state.totalSets, state.totalVolume) }
+        }
+
+        /* ---------------- Estiramientos en casa ---------------- */
+        // Con el día vacío van arriba, que es el recordatorio; con una sesión cargada
+        // bajan al final, para no apartar los ejercicios en el gimnasio.
+        val tarjetaEstirar = estirarEnHoy && !state.date.isAfter(LocalDate.now())
+        if (state.isEmpty) item { Spacer(Modifier.height(16.dp)) }
+        if (tarjetaEstirar && state.isEmpty) {
+            item {
+                TarjetaEstirar(
+                    dia = state.date,
+                    hechos = diasEstirados,
+                    minutos = Estiramientos.minutos(segundosEstirar),
+                    onAbrir = { nav.navigate(Routes.STRETCH) },
+                    onMarcar = { vm.marcarEstirado(state.date, it) }
+                )
+            }
+            item { Spacer(Modifier.height(12.dp)) }
         }
 
         /* ---------------- Ejercicios ---------------- */
@@ -284,6 +306,19 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
                         )
                     }
                 }
+            }
+        }
+
+        if (tarjetaEstirar && !state.isEmpty) {
+            item { Spacer(Modifier.height(8.dp)) }
+            item {
+                TarjetaEstirar(
+                    dia = state.date,
+                    hechos = diasEstirados,
+                    minutos = Estiramientos.minutos(segundosEstirar),
+                    onAbrir = { nav.navigate(Routes.STRETCH) },
+                    onMarcar = { vm.marcarEstirado(state.date, it) }
+                )
             }
         }
 

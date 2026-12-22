@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <include domain="database" path="." />
+        <include domain="sharedpref" path="estiramientos.xml" />
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="." />
+        <include domain="sharedpref" path="estiramientos.xml" />
     </device-transfer>
 </data-extraction-rules>

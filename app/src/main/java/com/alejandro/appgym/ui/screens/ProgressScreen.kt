@@ -99,6 +99,7 @@ fun ProgressScreen(vm: GymViewModel, nav: NavHostController) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val weights by vm.bodyWeights.collectAsStateWithLifecycle()
     val planActivo by vm.activePlan.collectAsStateWithLifecycle()
+    val estirados by vm.diasEstirados.collectAsStateWithLifecycle()
     val accent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
 
@@ -152,7 +153,8 @@ fun ProgressScreen(vm: GymViewModel, nav: NavHostController) {
                                         .groupOf(planActivo)?.name.orEmpty(),
                                     sessions = sessions,
                                     sets = allSets,
-                                    weights = weights
+                                    weights = weights,
+                                    estirados = estirados
                                 )
                             )
                         }

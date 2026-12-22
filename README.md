@@ -25,6 +25,10 @@ botón que busca en YouTube cómo se hace.
 **Rutinas** — las del plan (Torso A y B, Pierna A y B, Cuerpo entero y Cardio) y las que
 crees tú, con series, repeticiones, peso de partida y descanso por ejercicio.
 
+**Estiramientos en casa** — nueve estiramientos de zona lumbar y piernas para cada día, con
+una sesión guiada: dibujo, cuenta atrás de 30 s a 1 min, cambio de pierna y aviso con
+sonido y vibración. No cuentan como entreno. Salen en Hoy (se puede quitar) y en Rutinas.
+
 **Consejos** — cómo decide la app los kilos, cómo elegir cada día, comida y descanso, y
 qué esperar las primeras semanas.
 
@@ -58,6 +62,8 @@ app/src/main/
 - **Colores**: `ui/theme/Color.kt` (acento principal `Volt`, y un color por grupo muscular).
 - **Ejercicios**: `data/ExerciseCatalog.kt`. Para añadir uno, mete su imagen en
   `assets/exercises/<id>.webp` y añade la línea correspondiente.
+- **Estiramientos**: los textos en `data/Estiramientos.kt`; los dibujos se generan con
+  `python herramientas/figuras_estiramientos.py`.
 - **Nombre de la app**: `res/values/strings.xml`.
 
 ## El plan cargado
@@ -84,7 +90,7 @@ para guardarlo o mandárselo a alguien que valore si el rendimiento mejora o emp
 
 Base de datos SQLite (Room) en el almacenamiento privado de la app:
 `/data/data/com.alejandro.appgym/databases/appgym.db`. Solo la app puede leerla.
-Nombre, altura y edad van en `SharedPreferences`. No hay servidor ni cuenta: si desinstalas
+Nombre, altura, edad y los días de estiramientos van en `SharedPreferences`. No hay servidor ni cuenta: si desinstalas
 la app sin copia de seguridad, se pierde.
 
 ## Publicar actualizaciones
