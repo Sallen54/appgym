@@ -293,13 +293,13 @@ class GymRepository(
      * de ellas (cada sesión guarda su propio título y sus series), así que lo único
      * que se suelta es la referencia. Las rutinas creadas a mano nunca se tocan.
      */
-    suspend fun reseedPlan() {
+    suspend fun reseedPlan(instalada: Int? = null) {
         for (nombre in SeedData.obsoleteNames) {
             val vieja = routines.findByName(nombre) ?: continue
             sessions.detachRoutine(vieja.id)
             routines.deleteRoutine(vieja.id)
         }
-        seedPlan()
+        seedPlan(instalada)
     }
 
     /**
@@ -307,8 +307,10 @@ class GymRepository(
      * al día sin pisar lo que haya cambiado el usuario (ver [ActualizarPlan]). Antes solo
      * se actualizaba el color, así que un ejercicio nuevo no llegaba a quien ya tenía la
      * rutina.
+     *
+     * @param instalada versión del plan que hay en el móvil, o null si no se sabe.
      */
-    suspend fun seedPlan() {
+    suspend fun seedPlan(instalada: Int? = null) {
         for (plan in SeedData.plans) {
             val existente = routines.findByName(plan.name)
             if (existente != null) {
@@ -317,10 +319,14 @@ class GymRepository(
                 )
                 // Sin clave de plan es una hecha a mano que se llama igual: no se toca.
                 if (existente.planKey.isNotBlank()) {
+                    val ahora = routines.itemsOf(existente.id)
                     val cambios = ActualizarPlan.mezclar(
                         routineId = existente.id,
-                        antes = SeedData.anteriores[plan.name].orEmpty(),
-                        ahora = routines.itemsOf(existente.id),
+                        antes = instalada?.let { PlanesAnteriores.en(it, plan.name) }
+                            ?: ActualizarPlan.partida(
+                                ahora, listOf(plan.items) + PlanesAnteriores.de(plan.name)
+                            ),
+                        ahora = ahora,
                         nuevo = plan.items
                     )
                     cambios.borrar.forEach { routines.deleteItem(it) }

@@ -52,6 +52,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.alejandro.appgym.GymViewModel
 import com.alejandro.appgym.ui.components.BarraDescanso
+import com.alejandro.appgym.ui.screens.BandaScreen
 import com.alejandro.appgym.ui.screens.CatalogScreen
 import com.alejandro.appgym.ui.screens.EstirarScreen
 import com.alejandro.appgym.ui.screens.ExerciseDetailScreen
@@ -76,6 +77,7 @@ object Routes {
     const val HISTORY = "history"
     const val PLAN = "plan"
     const val STRETCH = "stretch"
+    const val BAND = "band"
     fun exercise(id: String) = "exercise/$id"
     fun routine(id: Long) = "routine/$id"
     /** routineId = -1 → añadir a la sesión de hoy */
@@ -181,6 +183,7 @@ fun AppRoot() {
             composable(Routes.HISTORY) { HistoryScreen(vm, nav) }
             composable(Routes.PLAN) { PlanScreen(vm, nav) }
             composable(Routes.STRETCH) { EstirarScreen(vm, nav) }
+            composable(Routes.BAND) { BandaScreen(vm, nav) }
 
             composable(
                 "exercise/{id}",

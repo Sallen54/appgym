@@ -100,6 +100,7 @@ fun ProgressScreen(vm: GymViewModel, nav: NavHostController) {
     val weights by vm.bodyWeights.collectAsStateWithLifecycle()
     val planActivo by vm.activePlan.collectAsStateWithLifecycle()
     val estirados by vm.diasEstirados.collectAsStateWithLifecycle()
+    val conBanda by vm.diasBanda.collectAsStateWithLifecycle()
     val accent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
 
@@ -154,7 +155,8 @@ fun ProgressScreen(vm: GymViewModel, nav: NavHostController) {
                                     sessions = sessions,
                                     sets = allSets,
                                     weights = weights,
-                                    estirados = estirados
+                                    estirados = estirados,
+                                    conBanda = conBanda
                                 )
                             )
                         }
@@ -201,7 +203,7 @@ fun ProgressScreen(vm: GymViewModel, nav: NavHostController) {
                     StatCard(
                         icon = Icons.Rounded.LocalFireDepartment,
                         value = doneSets.mapNotNull { sessionDate[it.sessionId] }.distinct().size.toString(),
-                        label = "días entrenados",
+                        label = "días de gym",
                         accent = GroupBiceps,
                         modifier = Modifier.weight(1f)
                     )

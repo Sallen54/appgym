@@ -30,11 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -43,15 +40,11 @@ import androidx.compose.material.icons.rounded.Hotel
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,7 +67,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.alejandro.appgym.GymViewModel
 import com.alejandro.appgym.Objetivo
-import com.alejandro.appgym.data.Estiramientos
 import com.alejandro.appgym.data.ExerciseBlock
 import com.alejandro.appgym.data.ExerciseCatalog
 import com.alejandro.appgym.data.SeedData
@@ -105,29 +97,24 @@ import com.alejandro.appgym.ui.theme.accentColor
 import com.alejandro.appgym.util.Musculos
 import com.alejandro.appgym.util.Progresion
 import com.alejandro.appgym.util.clockText
-import com.alejandro.appgym.util.dayInitial
 import com.alejandro.appgym.util.distanceText
 import com.alejandro.appgym.util.durationText
-import com.alejandro.appgym.util.shortText
 import com.alejandro.appgym.util.volumeShort
 import com.alejandro.appgym.util.weightText
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 @Composable
 fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
 
     val state by vm.dayState.collectAsStateWithLifecycle()
     val routines by vm.routines.collectAsStateWithLifecycle()
-    val diasDescanso by vm.restDays.collectAsStateWithLifecycle()
+    val marcas by vm.marcas.collectAsStateWithLifecycle()
     val planActivo by vm.activePlan.collectAsStateWithLifecycle()
     val perfil by vm.profile.collectAsStateWithLifecycle()
     val objetivos by vm.objetivos.collectAsStateWithLifecycle()
     val sesiones by vm.sessions.collectAsStateWithLifecycle()
     val estirarEnHoy by vm.estirarEnHoy.collectAsStateWithLifecycle()
-    val diasEstirados by vm.diasEstirados.collectAsStateWithLifecycle()
-    val segundosEstirar by vm.segundosEstirar.collectAsStateWithLifecycle()
+    val bandaEnHoy by vm.bandaEnHoy.collectAsStateWithLifecycle()
     val accent = MaterialTheme.colorScheme.primary
 
     var showTimes by remember { mutableStateOf(false) }
@@ -177,7 +164,7 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
         item {
             TiraDeDias(
                 seleccionado = state.date,
-                descanso = diasDescanso,
+                marcas = marcas,
                 onSelect = vm::selectDate,
                 onCalendario = { showCalendar = true }
             )
@@ -189,21 +176,13 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
             item { ResumenSesion(state.doneSets, state.totalSets, state.totalVolume) }
         }
 
-        /* ---------------- Estiramientos en casa ---------------- */
-        // Con el día vacío van arriba, que es el recordatorio; con una sesión cargada
-        // bajan al final, para no apartar los ejercicios en el gimnasio.
-        val tarjetaEstirar = estirarEnHoy && !state.date.isAfter(LocalDate.now())
-        if (state.isEmpty) item { Spacer(Modifier.height(16.dp)) }
-        if (tarjetaEstirar && state.isEmpty) {
-            item {
-                TarjetaEstirar(
-                    dia = state.date,
-                    hechos = diasEstirados,
-                    minutos = Estiramientos.minutos(segundosEstirar),
-                    onAbrir = { nav.navigate(Routes.STRETCH) },
-                    onMarcar = { vm.marcarEstirado(state.date, it) }
-                )
-            }
+        /* ---------------- En casa ---------------- */
+        // Con el día vacío va arriba, que es el recordatorio; con una sesión cargada
+        // baja al final, para no apartar los ejercicios en el gimnasio.
+        val tarjetaCasa = (estirarEnHoy || bandaEnHoy) && !state.date.isAfter(LocalDate.now())
+        if (state.isEmpty) item { Spacer(Modifier.height(12.dp)) }
+        if (tarjetaCasa && state.isEmpty) {
+            item { TarjetaCasa(vm, nav, state.date) }
             item { Spacer(Modifier.height(12.dp)) }
         }
 
@@ -310,17 +289,9 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
             }
         }
 
-        if (tarjetaEstirar && !state.isEmpty) {
+        if (tarjetaCasa && !state.isEmpty) {
             item { Spacer(Modifier.height(8.dp)) }
-            item {
-                TarjetaEstirar(
-                    dia = state.date,
-                    hechos = diasEstirados,
-                    minutos = Estiramientos.minutos(segundosEstirar),
-                    onAbrir = { nav.navigate(Routes.STRETCH) },
-                    onMarcar = { vm.marcarEstirado(state.date, it) }
-                )
-            }
+            item { TarjetaCasa(vm, nav, state.date) }
         }
 
         /* ---------------- Acciones ---------------- */
@@ -380,6 +351,7 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
     if (showCalendar) {
         DialogoCalendario(
             fecha = state.date,
+            marcas = marcas,
             onDismiss = { showCalendar = false },
             onSelect = {
                 showCalendar = false
@@ -468,133 +440,6 @@ private fun TiempoPill(sesion: WorkoutSession?, accent: Color, onClick: () -> Un
             style = MaterialTheme.typography.labelMedium,
             color = if (tiene) TextPrimary else TextSecondary
         )
-    }
-}
-
-@Composable
-private fun TiraDeDias(
-    seleccionado: LocalDate,
-    descanso: Set<Long>,
-    onSelect: (LocalDate) -> Unit,
-    onCalendario: () -> Unit
-) {
-    val hoy = LocalDate.now()
-    val accent = MaterialTheme.colorScheme.primary
-
-    // La tira es siempre una semana de verdad, de lunes a domingo. Antes era una
-    // ventana móvil alrededor del día elegido, así que las letras bailaban.
-    val lunes = seleccionado.minusDays((seleccionado.dayOfWeek.value - 1).toLong())
-    val dias = (0..6).map { lunes.plusDays(it.toLong()) }
-
-    val lunesDeHoy = hoy.minusDays((hoy.dayOfWeek.value - 1).toLong())
-    val etiqueta = when (lunes) {
-        lunesDeHoy -> "Esta semana"
-        lunesDeHoy.minusWeeks(1) -> "Semana pasada"
-        lunesDeHoy.plusWeeks(1) -> "Semana que viene"
-        else -> "${lunes.shortText()} – ${dias.last().shortText()}"
-    }
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Gutter)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                etiqueta,
-                style = MaterialTheme.typography.labelMedium,
-                color = TextSecondary,
-                modifier = Modifier.weight(1f)
-            )
-            BotonTira(Icons.Rounded.ChevronLeft, "Semana anterior") {
-                onSelect(seleccionado.minusWeeks(1))
-            }
-            Spacer(Modifier.width(5.dp))
-            BotonTira(Icons.Rounded.ChevronRight, "Semana siguiente") {
-                onSelect(seleccionado.plusWeeks(1))
-            }
-            Spacer(Modifier.width(5.dp))
-            BotonTira(Icons.Rounded.CalendarMonth, "Elegir fecha", onCalendario)
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            dias.forEach { dia ->
-                val activo = dia == seleccionado
-                val esHoy = dia == hoy
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onSelect(dia) }
-                        .padding(vertical = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        dia.dayInitial(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (activo) TextSecondary else TextTertiary
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    // Solo el número se rellena: el bloque entero en lima era
-                    // demasiado pesado y chocaba con la tarjeta de abajo.
-                    Box(
-                        Modifier
-                            .size(34.dp)
-                            .clip(Pill)
-                            .background(if (activo) accent else Color.Transparent)
-                            .then(
-                                if (esHoy && !activo) Modifier.border(1.dp, VoltBorderStrong, Pill)
-                                else Modifier
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            dia.dayOfMonth.toString(),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = if (activo || esHoy) FontWeight.Bold
-                                else FontWeight.Medium
-                            ),
-                            color = when {
-                                activo -> MaterialTheme.colorScheme.onPrimary
-                                esHoy -> accent
-                                else -> TextSecondary
-                            }
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    // Punto bajo el número en los días marcados como descanso.
-                    Box(
-                        Modifier
-                            .size(4.dp)
-                            .clip(Pill)
-                            .background(
-                                if (dia.toEpochDay() in descanso) {
-                                    if (activo) accent else TextTertiary
-                                } else Color.Transparent
-                            )
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BotonTira(icon: ImageVector, desc: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(32.dp)
-            .clip(Pill)
-            .background(Control)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, desc, tint = TextSecondary, modifier = Modifier.size(17.dp))
     }
 }
 
@@ -1151,39 +996,6 @@ fun BotonSecundario(
 /*  Diálogos                                                           */
 /* ------------------------------------------------------------------ */
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DialogoCalendario(
-    fecha: LocalDate,
-    onDismiss: () -> Unit,
-    onSelect: (LocalDate) -> Unit
-) {
-    val estado = rememberDatePickerState(
-        initialSelectedDateMillis = fecha.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = Surface2),
-        confirmButton = {
-            TextButton(onClick = {
-                estado.selectedDateMillis?.let {
-                    onSelect(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
-                }
-            }) { Text("Ir", color = MaterialTheme.colorScheme.primary) }
-        },
-        dismissButton = {
-            TextButton(onClick = { onSelect(LocalDate.now()) }) {
-                Text("Hoy", color = TextSecondary)
-            }
-        }
-    ) {
-        DatePicker(
-            state = estado,
-            colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = Surface2)
-        )
-    }
-}
-
 @Composable
 private fun DialogoHoras(
     sesion: WorkoutSession?,
@@ -1384,7 +1196,7 @@ data class OpcionRutina(
 )
 
 /**
- * "¿Qué entrenas hoy?": las rutinas del plan como botones. No hay días fijos;
+ * "En el gym": las rutinas del plan como botones. No hay días fijos;
  * se marca la de fuerza que más tiempo lleva sin hacerse, que suele ser la que
  * tiene el músculo más descansado.
  */
@@ -1411,14 +1223,10 @@ private fun SelectorRutinas(
             .padding(16.dp)
     ) {
         Column {
-            Text(
-                "¿Qué entrenas hoy?",
-                style = MaterialTheme.typography.headlineSmall,
-                color = TextPrimary
-            )
+            TituloLugar("En el gym", accent)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Toca una y te sale qué hacer, con las repeticiones y los kilos.",
+                "Torso: pecho, espalda, hombro y brazos. Pierna: piernas, glúteo y abdomen.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )

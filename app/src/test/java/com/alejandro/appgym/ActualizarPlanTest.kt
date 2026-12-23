@@ -1,25 +1,29 @@
 package com.alejandro.appgym
 
+import com.alejandro.appgym.data.PlanesAnteriores
 import com.alejandro.appgym.data.RoutineItem
 import com.alejandro.appgym.data.SeedData
 import com.alejandro.appgym.util.ActualizarPlan
 import com.alejandro.appgym.util.ActualizarPlan.comoItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActualizarPlanTest {
 
-    /** Una rutina tal como la dejó sembrada la versión anterior, ya con ids de la base de datos. */
-    private fun instalada(nombre: String): List<RoutineItem> =
-        SeedData.anteriores.getValue(nombre).mapIndexed { i, item ->
+    private val rutinas = SeedData.plans.map { it.name }
+
+    /** Una rutina tal como la dejó sembrada una versión, ya con ids de la base de datos. */
+    private fun instalada(nombre: String, version: Int = 9): List<RoutineItem> =
+        PlanesAnteriores.en(version, nombre)!!.mapIndexed { i, item ->
             item.comoItem(7).copy(id = 100L + i, position = i)
         }
 
     private fun nueva(nombre: String) = SeedData.planNamed(nombre)!!.items
 
-    private fun mezclar(nombre: String, ahora: List<RoutineItem>) =
-        ActualizarPlan.mezclar(7, SeedData.anteriores.getValue(nombre), ahora, nueva(nombre))
+    private fun mezclar(nombre: String, ahora: List<RoutineItem>, version: Int = 9) =
+        ActualizarPlan.mezclar(7, PlanesAnteriores.en(version, nombre)!!, ahora, nueva(nombre))
 
     /** Lo que quedaría en la base de datos, comparable con el plan. */
     private fun List<RoutineItem>.comoPlan() = sortedBy { it.position }.map {
@@ -31,15 +35,35 @@ class ActualizarPlanTest {
 
     @Test
     fun `sin tocar nada queda igual que el plan nuevo`() {
-        SeedData.anteriores.keys.forEach { nombre ->
-            val cambios = mezclar(nombre, instalada(nombre))
-            assertEquals(nombre, nueva(nombre), cambios.guardar.comoPlan())
+        // Venga de la versión que venga: hay quien se salta actualizaciones.
+        listOf(7, 8, 9).forEach { version ->
+            rutinas.forEach { nombre ->
+                val cambios = mezclar(nombre, instalada(nombre, version), version)
+                assertEquals("$nombre desde la $version", nueva(nombre), cambios.guardar.comoPlan())
+            }
         }
     }
 
     @Test
+    fun `reconoce de que version viene lo que hay`() {
+        rutinas.forEach { nombre ->
+            val versiones = listOf(nueva(nombre)) + PlanesAnteriores.de(nombre)
+            listOf(8, 9).forEach { v ->
+                val partida = ActualizarPlan.partida(instalada(nombre, v), versiones)
+                assertEquals("$nombre $v", PlanesAnteriores.en(v, nombre)!!.sinNotas(), partida.sinNotas())
+            }
+        }
+        // Aunque se haya quitado algo.
+        val sinCurl = instalada("Torso A").filter { it.exerciseId != "curl_inclinado_con_mancuernas" }
+        val versiones = listOf(nueva("Torso A")) + PlanesAnteriores.de("Torso A")
+        assertEquals(PlanesAnteriores.en(9, "Torso A"), ActualizarPlan.partida(sinCurl, versiones))
+    }
+
+    private fun List<SeedData.Item>.sinNotas() = map { it.copy(note = "") }
+
+    @Test
     fun `los ejercicios retirados se borran y los nuevos entran`() {
-        val cambios = mezclar("Pierna B", instalada("Pierna B"))
+        val cambios = mezclar("Pierna B", instalada("Pierna B", 8), 8)
         assertEquals(
             setOf("patada_de_gluteo_en_polea", "escaladora"),
             cambios.borrar.map { it.exerciseId }.toSet()
@@ -52,9 +76,10 @@ class ActualizarPlanTest {
     @Test
     fun `repetirlo no cambia nada`() {
         // Si la app se cierra a mitad, al abrirla se repite.
-        val una = mezclar("Torso B", instalada("Torso B")).guardar
+        val una = mezclar("Torso A", instalada("Torso A")).guardar
             .mapIndexed { i, item -> if (item.id == 0L) item.copy(id = 900L + i) else item }
-        val otra = mezclar("Torso B", una)
+        assertTrue("rotacion_externa_en_polea" in una.map { it.exerciseId })
+        val otra = mezclar("Torso A", una)
         assertTrue(otra.borrar.isEmpty())
         assertEquals(una, otra.guardar)
     }
@@ -83,10 +108,10 @@ class ActualizarPlanTest {
     @Test
     fun `un ejercicio cambiado por otro se queda en su sitio`() {
         // «Cambiar siempre»: la goblet por zancadas, segunda de la rutina.
-        val ahora = instalada("Pierna B").map {
+        val ahora = instalada("Pierna B", 8).map {
             if (it.exerciseId == "sentadilla_goblet") it.copy(exerciseId = "zancada_con_mancuernas") else it
         }
-        val quedan = mezclar("Pierna B", ahora).guardar.map { it.exerciseId }
+        val quedan = mezclar("Pierna B", ahora, 8).guardar.map { it.exerciseId }
         assertTrue("No vuelve la que quitó", "sentadilla_goblet" !in quedan)
         assertEquals(1, quedan.indexOf("zancada_con_mancuernas"))
         assertTrue("El resto sí se actualiza", "empuje_de_cadera_con_barra" in quedan)
@@ -103,8 +128,8 @@ class ActualizarPlanTest {
     }
 
     @Test
-    fun `hay version anterior de cada rutina del plan`() {
+    fun `la version anterior del plan esta guardada entera`() {
         // Si falta, a quien quitó un ejercicio se le devolvería.
-        assertEquals(SeedData.plans.map { it.name }.toSet(), SeedData.anteriores.keys)
+        rutinas.forEach { assertNotNull(it, PlanesAnteriores.en(SeedData.VERSION - 1, it)) }
     }
 }

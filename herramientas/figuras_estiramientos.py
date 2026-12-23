@@ -1,4 +1,4 @@
-"""Dibuja las figuras de los estiramientos y escribe app/.../data/Posturas.kt.
+"""Dibuja las figuras de los ejercicios de casa y escribe app/.../data/Posturas.kt.
 
     pip install shapely
     python herramientas/figuras_estiramientos.py            # reescribe Posturas.kt
@@ -291,14 +291,17 @@ class Figura:
         dx, dy = centro[0] - base[0], centro[1] - base[1]
         self.pon('CAMISETA', capsula((*base, 0.047 * S), (base[0] + dx * .34, base[1] + dy * .34, 0.0325 * S)))
 
-    def encuadra(self, margen=12, maximo=1.16):
-        """Agranda y centra la figura en el marco."""
-        x0, y0, x1, y1 = unary_union([g for _, g in self.piezas]).bounds
-        e = min((ANCHO - 2 * margen) / (x1 - x0), (ALTO - 2 * margen) / (y1 - y0), maximo)
-        for it in self.piezas:
+
+
+def encuadra(figuras, margen=12, maximo=1.16):
+    """Agranda y centra en el marco. Varias figuras se mueven juntas: así el cuerpo no salta entre una y otra."""
+    x0, y0, x1, y1 = unary_union([g for f in figuras for _, g in f.piezas]).bounds
+    e = min((ANCHO - 2 * margen) / (x1 - x0), (ALTO - 2 * margen) / (y1 - y0), maximo)
+    for f in figuras:
+        for it in f.piezas:
             g = affinity.scale(it[1], e, e, origin=(0, 0))
             it[1] = affinity.translate(g, ANCHO / 2 - e * (x0 + x1) / 2, ALTO / 2 - e * (y0 + y1) / 2)
-        return self
+    return figuras
 
 
 def pose_nino():
@@ -497,9 +500,241 @@ def pose_pared():
     return f
 
 
-POSES = [('nino', pose_nino), ('sauce', pose_sauce), ('piramidal', pose_piramidal), ('ciatico', pose_ciatico),
+def de_pie(f, x, y):
+    """Piernas rectas de lado, sobre el suelo en [y]. Devuelve la cadera."""
+    P, S = f.p, f.S
+    cad = (x, y - 0.049 * S - P.pierna - P.muslo)
+    for dx, lejos in ((7, True), (0, False)):
+        rod = desde((cad[0] + dx, cad[1]), P.muslo, -89)
+        f.pierna((cad[0] + dx, cad[1]), rod, desde(rod, P.pierna, -91), 0, atras=-1, lejos=lejos)
+    return cad
+
+
+PECHO = dict(lado=-1, desde=.60, hasta=1.0, grosor=.50, separa=.46)
+
+
+def pose_respirar():
+    f = Figura(262); P = f.p
+    y = 284
+    f.suelo(120, 280, y)
+    cad = de_pie(f, 196, y)
+    hom = (cad[0] - 3, cad[1] - P.torso)
+    f.torso([(*cad, .067), (cad[0] + 6, cad[1] - 38, .057), (hom[0] + 9, hom[1] + 24, .071), (hom[0] + 1, hom[1] + 3, .049)],
+            zona=PECHO)
+    f.cuello_y_cabeza((hom[0], hom[1] + 1), (hom[0] + 5, hom[1] - 0.098 * f.S), 14)
+    f.brazo((hom[0] - 4, hom[1] + 8), (hom[0] - 19, hom[1] + 51), (hom[0] - 20, hom[1] + 90), 264, corte=1.5)
+    f.pon('FLECHA', flecha(hom[0] + 2, hom[1] + 22, 44, 128, 186))
+    return f
+
+
+def pose_palo():
+    f = Figura(262); P = f.p
+    y = 284
+    f.suelo(120, 280, y)
+    cad = de_pie(f, 206, y)
+    hom = (cad[0] - 1, cad[1] - P.torso)
+    h = (hom[0] - 3, hom[1] + 8)
+    codo = desde(h, P.brazo, 229); mun = desde(codo, P.antebrazo, 223); mano = desde(mun, 0.040 * f.S, 223)
+    f.brazo((h[0] + 8, h[1] + 1), (codo[0] + 11, codo[1] + 2), (mun[0] + 13, mun[1] - 7), 223, lejos=True)
+    # De lado un palo sería un punto: se gira para que se vea que lo hay.
+    f.pon('PALO', capsula((*desde(mano, 27, 135), 4.2), (*desde(mano, 27, -45), 4.2)))
+    f.torso([(*cad, .067), (cad[0] + 5, cad[1] - 38, .057), (hom[0] + 7, hom[1] + 24, .070), (hom[0], hom[1] + 3, .049)],
+            zona=PECHO)
+    f.cuello_y_cabeza((hom[0], hom[1] + 1), (hom[0] + 5, hom[1] - 0.098 * f.S), 4)
+    f.brazo(h, codo, mun, 223, corte=1.5)
+    f.pon('FLECHA', flecha(h[0], h[1], P.brazo + P.antebrazo + 34, 262, 238))
+    return f
+
+
+def pose_manos():
+    """De espaldas y de cintura para arriba: una mano por encima del hombro y otra por debajo."""
+    f = Figura(430); S = f.S
+    f.pon('PANTALON', Polygon([(160, 236), (240, 236), (246, 292), (154, 292)]))
+    f.pon('PIEL', capsula((200, 100, 14), (200, 132, 16)))
+    f.pon('CAMISETA', Polygon([(150, 134), (178, 124), (222, 124), (250, 134), (249, 176), (239, 226), (242, 246), (158, 246),
+                               (161, 226), (151, 176)]).buffer(6).buffer(-3))
+    f.pon('PIEL', unary_union([affinity.scale(circulo(cx, 76, 6), .7, 1.1) for cx in (172, 228)]))
+    f.pon('PELO', affinity.scale(circulo(200, 70, 28), 1, 1.16))
+    # Brazo de arriba: codo al techo y antebrazo por detrás de la cabeza.
+    a = ((158, 144), (131, 74), (177, 116))
+    f.brazo(*a, 312, corte=2.2)
+    f.pon('ZONA', musculo(f.p.pts_brazo(*a[:2]), lado=-1, desde=.05, hasta=.95, grosor=.46, separa=.44))
+    b = ((244, 146), (272, 214), (226, 176))
+    f.brazo(*b, 138, corte=2.2)
+    f.pon('ZONA', musculo(f.p.pts_brazo(*b[:2]), lado=1, desde=-.05, hasta=.80, grosor=.52, separa=.34))
+    return f
+
+
+# ---------------------------------------------------------------------------
+#  Con banda elástica
+#
+#  Son ejercicios y no posturas: cada uno tiene dos dibujos, el principio (fin=False) y el
+#  final (fin=True), y la app pasa de uno a otro al ritmo de una repetición.
+# ---------------------------------------------------------------------------
+
+def recta(x0, y0, x1, y1, punta=9):
+    """Flecha recta."""
+    d = math.hypot(x1 - x0, y1 - y0); ux, uy = (x1 - x0) / d, (y1 - y0) / d
+    b = (x1 - ux * punta, y1 - uy * punta)
+    return unary_union([capsula((x0, y0, 1.6), (*b, 1.6)),
+                        Polygon([(x1, y1), (b[0] - uy * punta * .62, b[1] + ux * punta * .62),
+                                 (b[0] + uy * punta * .62, b[1] - ux * punta * .62)]).buffer(.8)])
+
+
+def cinta(a, b, grosor=2.5):
+    """Un tramo de banda tensa."""
+    return capsula((*a, grosor), (*b, grosor))
+
+
+def busto(f, de_frente, entero=False):
+    """De frente o de espaldas, con S = 400. Hombros en (150, 142) y (250, 142). entero: con piernas."""
+    P, S = f.p, f.S
+    if entero:
+        piel, cortos = [], [Polygon([(160, 236), (240, 236), (246, 262), (154, 262)]).buffer(2)]
+        for s in (-1, 1):
+            cad, rod, tob = (200 + s * 22, 250), (200 + s * 29, 343), (200 + s * 33, 437)
+            muslo = tramo(P.pts_muslo(cad, rod, .92))
+            piel += [muslo, tramo(P.pts_pierna(rod, tob, 0, .95)),
+                     capsula((tob[0], tob[1] + 2, 8), (tob[0] + s * 5, tob[1] + 13, 10))]
+            cortos.append(muslo.buffer(.010 * S).intersection(box(0, 200, 400, 306)))
+        f.pon('PIEL', rellena(unary_union(piel), 4))
+        f.pon('PANTALON', rellena(unary_union(cortos), 4))
+    else:
+        f.pon('PANTALON', Polygon([(160, 236), (240, 236), (246, 292), (154, 292)]))
+    f.pon('PIEL', capsula((200, 100, 14), (200, 132, 16)))
+    f.pon('CAMISETA', Polygon([(150, 134), (178, 124), (222, 124), (250, 134), (249, 176), (239, 226), (242, 246), (158, 246),
+                               (161, 226), (151, 176)]).buffer(6).buffer(-3))
+    orejas = unary_union([affinity.scale(circulo(cx, 76, 6), .7, 1.1) for cx in (172, 228)])
+    if de_frente:
+        f.pon('PIEL', unary_union([affinity.scale(circulo(200, 73, 26), 1, 1.2), orejas]))
+        casco = affinity.scale(circulo(200, 68, 28.5), 1, 1.14)
+        f.pon('PELO', casco.difference(affinity.scale(circulo(200, 86, 29), .93, 1.1)))
+    else:
+        f.pon('PIEL', orejas)
+        f.pon('PELO', affinity.scale(circulo(200, 70, 28), 1, 1.16))
+
+
+def pose_jalon(fin):
+    f = Figura(296); S = f.S; P = f.p
+    y = 280
+    f.suelo(70, 336, y)
+    sy = y - 0.243 * S - 0.049 * S + 6
+    f.pon('OBJETO', unary_union([box(104, sy + 14, 196, sy + 22).buffer(2), capsula((112, sy + 20, 3.2), (106, y - 6, 3.0)),
+                                 capsula((188, sy + 20, 3.2), (194, y - 6, 3.0))]))
+    cad = (152, sy - 5)
+    for d, lejos in ((8, True), (0, False)):
+        rod = (cad[0] + 70 + d, cad[1] - 2)
+        f.pierna((cad[0] + d, cad[1]), rod, (rod[0] - 4, y - 0.049 * S), 0, atras=-1, lejos=lejos, corte=0 if lejos else 1.5)
+    hom = (cad[0] - 5, cad[1] - P.torso)
+    f.pon('OBJETO', box(312, 10, 318, y - 5).buffer(1.5))
+    arriba = (313, 20)
+    if fin:
+        codo, mun, mano = (hom[0] + 3, hom[1] + 58), (hom[0] + 37, hom[1] + 19), 74
+        lejos = ((hom[0] + 13, hom[1] + 54), (hom[0] + 44, hom[1] + 15))
+    else:
+        codo = desde((hom[0], hom[1] + 5), P.brazo, 34); mun = desde(codo, P.antebrazo, 36); mano = 36
+        lejos = ((codo[0] + 5, codo[1] + 8), (mun[0] + 6, mun[1] + 8))
+    f.pon('BANDA', cinta(desde(mun, .035 * S, mano), arriba, 2.4))
+    f.brazo((hom[0] + 6, hom[1] + 6), *lejos, mano, lejos=True)
+    f.torso([(cad[0], cad[1] - 2, .069), (cad[0] - 1, cad[1] - 38, .058), (hom[0] - 1, hom[1] + 22, .068), (hom[0], hom[1] + 3, .049)],
+            zona=dict(lado=1, desde=.34, hasta=.98, grosor=.50, separa=.46))
+    f.cuello_y_cabeza((hom[0], hom[1] + 1), (hom[0] + 7, hom[1] - 0.098 * S), 8)
+    f.brazo((hom[0] - 2, hom[1] + 8), codo, mun, mano, corte=1.6)
+    f.pon('FLECHA', recta(268, 78, 236, 104))
+    return f
+
+
+def pose_remo(fin):
+    f = Figura(262); P = f.p
+    y = 284
+    f.suelo(104, 326, y)
+    cad = de_pie(f, 170, y)
+    hom = (cad[0] - 2, cad[1] - P.torso)
+    h = (hom[0] - 1, hom[1] + 9)
+    f.pon('OBJETO', box(312, 26, 318, y - 5).buffer(1.5))
+    if fin:
+        codo = desde(h, P.brazo, 216); mun = desde(codo, P.antebrazo, -6)
+        lejos = ((codo[0] + 9, codo[1] - 2), (mun[0] + 9, mun[1] - 3))
+    else:
+        codo = desde(h, P.brazo, -30); mun = desde(codo, P.antebrazo, -16)
+        lejos = ((codo[0] + 6, codo[1] - 4), (mun[0] + 6, mun[1] - 4))
+    f.pon('BANDA', cinta(desde(mun, .03 * f.S, 0), (313, hom[1] + 40), 2.3))
+    f.brazo((h[0] + 6, h[1]), *lejos, -4, lejos=True)
+    f.torso([(*cad, .067), (cad[0] + 4, cad[1] - 38, .057), (hom[0] + 5, hom[1] + 22, .069), (hom[0], hom[1] + 3, .049)],
+            zona=dict(lado=1, desde=.36, hasta=.98, grosor=.54, separa=.46))
+    f.cuello_y_cabeza((hom[0], hom[1] + 1), (hom[0] + 5, hom[1] - 0.098 * f.S), 2)
+    f.brazo(h, codo, mun, -4, corte=1.5)
+    f.pon('FLECHA', recta(284, hom[1] + 70, 244, hom[1] + 70))
+    return f
+
+
+def pose_aperturas(fin):
+    f = Figura(400)
+    busto(f, True)
+    for s in (-1, 1):
+        h = (200 + s * 46, 143)
+        if fin:
+            c = (200 + s * 112, 146); m = (200 + s * 168, 141)
+            f.brazo(h, c, m, 2 if s > 0 else 178, corte=2.0)
+            f.pon('ZONA', musculo(f.p.pts_brazo(h, c), lado=s, desde=-.10, hasta=.62, grosor=.56, separa=.30))
+        else:
+            # Los brazos vienen hacia quien mira: se ven de punta.
+            f.pon('CAMISETA', capsula((200 + s * 48, 144, 16.5), (200 + s * 44, 154, 16)), 2.0)
+            f.pon('PIEL_LEJOS', capsula((200 + s * 43, 157, 13), (200 + s * 38, 168, 12.5)), 1.6)
+            f.pon('PIEL', capsula((200 + s * 38, 170, 12), (200 + s * 33, 172, 12)), 1.6)
+        f.pon('FLECHA', recta(200 + s * 122, 108, 200 + s * 166, 108))
+    if fin:
+        f.pon('BANDA', unary_union([cinta((24, 141), (200, 156)), cinta((200, 156), (376, 141))]))
+    else:
+        f.pon('BANDA', cinta((164, 172), (236, 172)))
+        for s in (-1, 1):       # los dedos, por encima de la banda
+            f.pon('PIEL', capsula((200 + s * 34, 166, 5.5), (200 + s * 34, 177, 5.5)))
+    return f
+
+
+def pose_elevacion(fin):
+    f = Figura(400)
+    f.suelo(110, 290, 452)
+    busto(f, True, entero=True)
+    f.pon('BANDA', cinta((160, 450), (240, 450), 3))
+    for s in (-1, 1):
+        h = (200 + s * 46, 143)
+        if fin:
+            c = desde(h, 66, 90 - s * 88); m = desde(c, 58, 90 - s * 85); mano = 90 - s * 84
+        else:
+            c = desde(h, 67, 90 - s * 171); m = desde(c, 58, 90 - s * 175); mano = 90 - s * 178
+        f.pon('BANDA', cinta(desde(m, 14, mano), (200 + s * 42, 449), 3))
+        f.brazo(h, c, m, mano, corte=2.0)
+        f.pon('ZONA', musculo(f.p.pts_brazo(h, c), lado=-s, desde=-.10, hasta=.66, grosor=.56, separa=.34))
+        f.pon('FLECHA', flecha(h[0], h[1], 158, 90 - s * 128, 90 - s * 102))
+    return f
+
+
+def pose_paletillas(fin):
+    f = Figura(400)
+    # Al principio los antebrazos van hacia delante, así que desde atrás se ven cortos.
+    mun = (112, 190) if fin else (81, 200)
+    manos = [(200 + s * (mun[0] + 14), mun[1] - 6) for s in (-1, 1)]
+    f.pon('BANDA', cinta(*manos, 3))        # por delante del cuerpo: desde atrás solo asoma a los lados
+    busto(f, False)
+    for s in (-1, 1):
+        # Entre las paletillas, pegado a la columna.
+        f.pon('ZONA', tramo([(200 + s * 13, 142, 3), (200 + s * 17, 160, 8.5), (200 + s * 16, 180, 7.5), (200 + s * 8, 204, 2)]))
+        f.pon('FLECHA', recta(200 + s * 104, 118, 200 + s * 66, 118))
+    for s, mano in zip((-1, 1), manos):
+        f.brazo((200 + s * 47, 145), (200 + s * 60, 212), (200 + s * mun[0], mun[1]), 90 - s * 72, corte=2.0)
+        f.pon('BANDA', unary_union([capsula((mano[0], mano[1] - 5, 4), (mano[0] + s * 3, mano[1] + 9, 4)),
+                                    capsula((mano[0] + s * 3, mano[1] + 9, 3.4), (mano[0] + s * 11, mano[1] + 36, 5.2))]))
+    return f
+
+
+POSES = [('respirar', pose_respirar), ('palo', pose_palo), ('manos', pose_manos),
+         ('nino', pose_nino), ('sauce', pose_sauce), ('piramidal', pose_piramidal), ('ciatico', pose_ciatico),
          ('cuadriceps', pose_cuadriceps), ('femoral', pose_femoral), ('cuclillas', pose_cuclillas),
          ('flexion', pose_flexion), ('pared', pose_pared)]
+
+MOVIMIENTOS = [('banda_jalon', pose_jalon), ('banda_remo', pose_remo), ('banda_aperturas', pose_aperturas),
+               ('banda_elevacion', pose_elevacion), ('banda_paletillas', pose_paletillas)]
 
 
 # ---------------------------------------------------------------------------
@@ -508,7 +743,7 @@ POSES = [('nino', pose_nino), ('sauce', pose_sauce), ('piramidal', pose_piramida
 
 COLORES = {'SUELO': '#3A352B', 'PARED': '#2A2620', 'OBJETO': '#494335', 'PIEL_LEJOS': '#A0957F',
            'ROPA_LEJOS': '#4E4839', 'PIEL': '#EADFCA', 'PANTALON': '#6E6753', 'CAMISETA': '#B0A690',
-           'PELO': '#6B5C45', 'FLECHA': '#B3AC9D', 'ZONA': '#CBF24C'}
+           'PELO': '#6B5C45', 'PALO': '#94805A', 'BANDA': '#92BFE0', 'FLECHA': '#B3AC9D', 'ZONA': '#CBF24C'}
 
 
 def trazo(geom):
@@ -530,14 +765,24 @@ def trazo(geom):
     return ''.join(out)
 
 
-def piezas(fn):
-    return [(capa, d) for capa, d in ((c, trazo(g)) for c, g in fn().encuadra().piezas) if d]
+def figuras():
+    """Todas, ya encuadradas: {nombre: [(capa, forma)]}. Los movimientos son «x_inicio» y «x»."""
+    out = {n: encuadra([fn()])[0].piezas for n, fn in POSES}
+    for n, fn in MOVIMIENTOS:
+        inicio, fin = encuadra([fn(False), fn(True)])
+        out[n + '_inicio'], out[n] = inicio.piezas, fin.piezas
+    return out
+
+
+def trazos():
+    return {n: [(c, d) for c, d in ((c, trazo(g)) for c, g in ps) if d] for n, ps in figuras().items()}
 
 
 def kotlin():
     li = ['package com.alejandro.appgym.data', '',
           '/**',
-          ' * Las figuras de los estiramientos ([Estiramientos]), como trazos por capas.',
+          ' * Las figuras de lo que se hace en casa, como trazos por capas: una por estiramiento',
+          ' * ([Estiramientos]) y dos por ejercicio de banda ([Banda]), el principio y el final.',
           ' *',
           ' * GENERADO por herramientas/figuras_estiramientos.py: no editar a mano. Los trazos',
           ' * van en coordenadas absolutas (solo M, L y Z) sobre un marco de [ANCHO] x [ALTO] y',
@@ -549,26 +794,31 @@ def kotlin():
           '    class Pieza(val capa: Capa, val trazo: String)', '',
           '    /** Las piezas de una figura; vacía si no existe. */',
           '    fun de(id: String): List<Pieza> = figuras[id]?.value.orEmpty()', '',
+          '    /** El principio del movimiento, si [id] es un ejercicio y no una postura. */',
+          '    fun inicioDe(id: String): List<Pieza> = de(id + INICIO)', '',
+          '    const val INICIO = "_inicio"', '',
           '    val ids: Set<String> get() = figuras.keys', '',
           '    private val figuras: Map<String, Lazy<List<Pieza>>> = mapOf(']
-    li.append(',\n'.join('        "%s" to lazy { %s() }' % (n, n) for n, _ in POSES))
+    todas = trazos()
+    li.append(',\n'.join('        "%s" to lazy { %s() }' % (n, n) for n in todas))
     li.append('    )')
-    for n, fn in POSES:
+    for n, ps in todas.items():
         li += ['', '    private fun %s() = listOf(' % n]
-        li.append(',\n'.join('        Pieza(Capa.%s, "%s")' % (c, d) for c, d in piezas(fn)))
+        li.append(',\n'.join('        Pieza(Capa.%s, "%s")' % (c, d) for c, d in ps))
         li.append('    )')
     li += ['}', '']
     return '\n'.join(li)
 
 
 def vista():
-    m, cols = 12, 3
-    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">' % ((ANCHO + m) * cols + m, (ALTO + m) * 3 + m),
+    m, cols = 12, 4
+    todas = trazos()
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d">' % ((ANCHO + m) * cols + m, (ALTO + m) * -(-len(todas) // cols) + m),
            '<rect width="100%" height="100%" fill="#171511"/>']
-    for i, (n, fn) in enumerate(POSES):
+    for i, ps in enumerate(todas.values()):
         out.append('<g transform="translate(%d %d)"><rect width="%d" height="%d" rx="18" fill="#211E18"/>'
                    % (m + (i % cols) * (ANCHO + m), m + (i // cols) * (ALTO + m), ANCHO, ALTO))
-        out += ['<path d="%s" fill="%s"/>' % (d, COLORES[c]) for c, d in piezas(fn)]
+        out += ['<path d="%s" fill="%s"/>' % (d, COLORES[c]) for c, d in ps]
         out.append('</g>')
     return '\n'.join(out + ['</svg>'])
 

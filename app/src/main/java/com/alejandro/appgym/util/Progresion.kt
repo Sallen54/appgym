@@ -80,6 +80,12 @@ object Progresion {
     /** Por grande que sea el salto, no se piden más repeticiones que estas antes de subir. */
     private const val TOPE_REPS = 25
 
+    /**
+     * Si ni llegando al tope saldrían estas con el peso siguiente, no se sube: pasa con
+     * 2,5 kg en polea, donde el siguiente escalón es el doble.
+     */
+    private const val MINIMO_AL_SUBIR = 5
+
     /** El rango va del objetivo menos dos al objetivo: 12 → 10-12. */
     fun repsMin(objetivo: Int): Int = (objetivo - 2).coerceAtLeast(1)
 
@@ -100,6 +106,10 @@ object Progresion {
         peso < 10 || (bajando && peso <= 10) -> 1.0
         else -> 2.0
     }
+
+    /** Si con el peso siguiente saldrían tan pocas que no compensa ponerlo. */
+    private fun sonPocas(esperadas: Int, objetivo: Int): Boolean =
+        esperadas < minOf(MINIMO_AL_SUBIR.toDouble(), objetivo * SUELO)
 
     /** Repeticiones que saldrían con [nuevo] kg a quien hace [reps] con [peso] kg (Epley). */
     internal fun repsCon(reps: Int, peso: Double, nuevo: Double): Int =
@@ -220,7 +230,17 @@ object Progresion {
         val meta = metaParaSubir(objetivo, peso, nuevo)
 
         if (todasLasSeries && peor >= meta) {
-            val esperadas = repsCon(peor, peso, nuevo).coerceIn(1, min)
+            val esperadas = repsCon(peor, peso, nuevo).coerceAtMost(min)
+            if (sonPocas(esperadas, objetivo)) {
+                return Sugerencia(
+                    kg = peso,
+                    repsMin = objetivo,
+                    repsMax = peor,
+                    pesoAnterior = peso,
+                    motivo = "$antes El siguiente peso sería demasiado de golpe: sigue con este y hazlas " +
+                        "más despacio, o pon uno intermedio si lo hay."
+                )
+            }
             return Sugerencia(
                 kg = nuevo,
                 repsMin = esperadas,
@@ -233,13 +253,16 @@ object Progresion {
         }
 
         if (todasLasSeries && peor >= objetivo) {
+            // Si ni al llegar al tope se va a subir, no se promete.
+            val subira = !sonPocas(repsCon(meta, peso, nuevo), objetivo)
             return Sugerencia(
                 kg = peso,
                 repsMin = peor + 1,
                 repsMax = meta,
                 pesoAnterior = peso,
                 motivo = "$antes Pasar a ${nuevo.weightText()} kg es un salto grande, así que hoy " +
-                    "repite peso y haz alguna más: cuando llegues a $meta en todas, subes."
+                    "repite peso y haz alguna más" +
+                    if (subira) ": cuando llegues a $meta en todas, subes." else ", despacio."
             )
         }
 

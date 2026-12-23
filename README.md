@@ -16,7 +16,8 @@ Kotlin + Jetpack Compose (Material 3) + Room. Sin conexión a internet: todo es 
 **Hoy** — eliges qué entrenas (la rutina que toca sale marcada) y cada ejercicio trae
 sus series, repeticiones y kilos sugeridos, con el porqué en una frase. Al marcar una
 serie arranca el descanso, que vibra al terminar aunque tengas el móvil bloqueado.
-También la hora de entrada y salida, y una tira de días para moverte por el calendario.
+También la hora de entrada y salida, y una tira de días para moverte por el calendario, con
+un punto lima los días de gym y otro azul los de casa.
 
 **Máquinas** — catálogo de 266 ejercicios con foto, buscador (nombre, músculo o material)
 y filtros por grupo muscular. Al abrir uno ves tu mejor marca, la evolución del peso y un
@@ -25,9 +26,11 @@ botón que busca en YouTube cómo se hace.
 **Rutinas** — las del plan (Torso A y B, Pierna A y B, Cuerpo entero y Cardio) y las que
 crees tú, con series, repeticiones, peso de partida y descanso por ejercicio.
 
-**Estiramientos en casa** — nueve estiramientos de zona lumbar y piernas para cada día, con
-una sesión guiada: dibujo, cuenta atrás de 30 s a 1 min, cambio de pierna y aviso con
-sonido y vibración. No cuentan como entreno. Salen en Hoy (se puede quitar) y en Rutinas.
+**En casa** — dos sesiones guiadas aparte del gym, que no cuentan como entreno. Doce
+estiramientos de hombro, espalda y piernas para cada día: dibujo, cuenta atrás de 30 s a
+1 min, cambio de lado y aviso con sonido y vibración. Y cinco ejercicios con banda elástica
+para hombro y espalda, con el dibujo en movimiento y el descanso entre series. Salen en Hoy
+(cada una se puede quitar) y en Rutinas.
 
 **Consejos** — cómo decide la app los kilos, cómo elegir cada día, comida y descanso, y
 qué esperar las primeras semanas.
@@ -62,7 +65,7 @@ app/src/main/
 - **Colores**: `ui/theme/Color.kt` (acento principal `Volt`, y un color por grupo muscular).
 - **Ejercicios**: `data/ExerciseCatalog.kt`. Para añadir uno, mete su imagen en
   `assets/exercises/<id>.webp` y añade la línea correspondiente.
-- **Estiramientos**: los textos en `data/Estiramientos.kt`; los dibujos se generan con
+- **Lo de casa**: los textos en `data/Estiramientos.kt` y `data/Banda.kt`; los dibujos se generan con
   `python herramientas/figuras_estiramientos.py`.
 - **Nombre de la app**: `res/values/strings.xml`.
 
@@ -93,7 +96,7 @@ para guardarlo o mandárselo a alguien que valore si el rendimiento mejora o emp
 
 Base de datos SQLite (Room) en el almacenamiento privado de la app:
 `/data/data/com.alejandro.appgym/databases/appgym.db`. Solo la app puede leerla.
-Nombre, altura, edad y los días de estiramientos van en `SharedPreferences`. No hay servidor ni cuenta: si desinstalas
+Nombre, altura, edad y los días de casa van en `SharedPreferences`. No hay servidor ni cuenta: si desinstalas
 la app sin copia de seguridad, se pierde.
 
 ## Publicar actualizaciones

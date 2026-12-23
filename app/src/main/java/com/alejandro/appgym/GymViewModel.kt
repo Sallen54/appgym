@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.alejandro.appgym.data.AppDatabase
+import com.alejandro.appgym.data.Banda
 import com.alejandro.appgym.data.BodyWeight
 import com.alejandro.appgym.data.Estiramientos
 import com.alejandro.appgym.data.ExerciseBlock
@@ -16,6 +17,7 @@ import com.alejandro.appgym.data.RoutineItem
 import com.alejandro.appgym.data.SeedData
 import com.alejandro.appgym.data.SetEntry
 import com.alejandro.appgym.data.WorkoutSession
+import com.alejandro.appgym.util.Marcas
 import com.alejandro.appgym.util.Progresion
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -88,7 +90,7 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
             prefs.getInt(KEY_SEED_VERSION, 0) < SeedData.VERSION
         ) {
             viewModelScope.launch {
-                repo.reseedPlan()
+                repo.reseedPlan(instalada = prefs.getInt(KEY_SEED_VERSION, 0))
                 prefs.edit().putInt(KEY_SEED_VERSION, SeedData.VERSION).apply()
             }
         }
@@ -450,11 +452,6 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
 
     fun olvidarCambio() { _cambioReciente.value = null }
 
-    /** Días marcados como descanso, para pintarlos en la tira. */
-    val restDays: StateFlow<Set<Long>> = sessions
-        .map { list -> list.filter { it.restDay }.map { it.date }.toSet() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
-
     /** Vacía el día para poder cargar otra rutina. */
     fun clearDay() = viewModelScope.launch {
         val session = currentSession.value ?: return@launch
@@ -470,33 +467,52 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
         repo.applyRoutine(session.id, routineId)
     }
 
-    /* ---------------- Estiramientos en casa ---------------- */
+    /* ---------------- En casa: estirar y la banda ---------------- */
 
     /**
-     * Van aparte de las sesiones: no son un entreno y no deben contar como día entrenado
-     * ni salir en el mapa de músculos. Lo único que hay que recordar es qué días se
-     * hicieron, así que tienen su propio archivo de preferencias (que sí entra en la copia
-     * de seguridad, ver res/xml) y no hace falta migrar la base de datos.
+     * Van aparte de las sesiones: no son un entreno del gym y no deben contar como día
+     * entrenado ni salir en el mapa de músculos. Lo único que hay que recordar es qué días
+     * se hicieron, así que tienen su propio archivo de preferencias (que sí entra en la
+     * copia de seguridad, ver res/xml) y no hace falta migrar la base de datos. El archivo
+     * se llama «estiramientos» porque la banda llegó después: cambiarle el nombre perdería
+     * los días guardados.
      */
-    private val prefsEstirar =
+    private val prefsCasa =
         app.getSharedPreferences("estiramientos", android.content.Context.MODE_PRIVATE)
 
-    private val _diasEstirados = MutableStateFlow(
-        prefsEstirar.getStringSet(KEY_ESTIRAR_DIAS, null).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-    )
+    private fun diasGuardados(clave: String): Set<Long> =
+        prefsCasa.getStringSet(clave, null).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
 
-    /** Días (epochDay) en los que se hicieron. */
-    val diasEstirados: StateFlow<Set<Long>> = _diasEstirados.asStateFlow()
-
-    fun marcarEstirado(dia: LocalDate, hecho: Boolean) {
-        val d = dia.toEpochDay()
-        val dias = if (hecho) _diasEstirados.value + d else _diasEstirados.value - d
-        _diasEstirados.value = dias
-        prefsEstirar.edit().putStringSet(KEY_ESTIRAR_DIAS, dias.map { it.toString() }.toSet()).apply()
+    private fun marcarDia(dias: MutableStateFlow<Set<Long>>, clave: String, dia: LocalDate, hecho: Boolean) {
+        val nuevos = if (hecho) dias.value + dia.toEpochDay() else dias.value - dia.toEpochDay()
+        dias.value = nuevos
+        prefsCasa.edit().putStringSet(clave, nuevos.map { it.toString() }.toSet()).apply()
     }
 
+    private val _diasEstirados = MutableStateFlow(diasGuardados(KEY_ESTIRAR_DIAS))
+
+    /** Días (epochDay) en los que se hicieron los estiramientos. */
+    val diasEstirados: StateFlow<Set<Long>> = _diasEstirados.asStateFlow()
+
+    fun marcarEstirado(dia: LocalDate, hecho: Boolean) =
+        marcarDia(_diasEstirados, KEY_ESTIRAR_DIAS, dia, hecho)
+
+    private val _diasBanda = MutableStateFlow(diasGuardados(KEY_BANDA_DIAS))
+
+    /** Días en los que se hicieron los ejercicios con banda. */
+    val diasBanda: StateFlow<Set<Long>> = _diasBanda.asStateFlow()
+
+    fun marcarBanda(dia: LocalDate, hecho: Boolean) =
+        marcarDia(_diasBanda, KEY_BANDA_DIAS, dia, hecho)
+
+    /** Qué días hubo gym, casa o descanso, para la semana y el calendario. */
+    val marcas: StateFlow<Marcas> =
+        combine(sessions, allSets, _diasEstirados, _diasBanda) { sesiones, series, estirados, banda ->
+            Marcas.de(sesiones, series, casa = estirados + banda)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Marcas())
+
     private val _segundosEstirar = MutableStateFlow(
-        prefsEstirar.getInt(KEY_ESTIRAR_SEGUNDOS, 0).takeIf { it in Estiramientos.SEGUNDOS }
+        prefsCasa.getInt(KEY_ESTIRAR_SEGUNDOS, 0).takeIf { it in Estiramientos.SEGUNDOS }
             ?: Estiramientos.SEGUNDOS.first()
     )
 
@@ -505,25 +521,53 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
 
     fun elegirSegundosEstirar(segundos: Int) {
         _segundosEstirar.value = segundos
-        prefsEstirar.edit().putInt(KEY_ESTIRAR_SEGUNDOS, segundos).apply()
+        prefsCasa.edit().putInt(KEY_ESTIRAR_SEGUNDOS, segundos).apply()
+    }
+
+    private val _seriesBanda = MutableStateFlow(
+        prefsCasa.getInt(KEY_BANDA_SERIES, 0).takeIf { it in Banda.SERIES } ?: Banda.SERIES_DE_PARTIDA
+    )
+    val seriesBanda: StateFlow<Int> = _seriesBanda.asStateFlow()
+
+    fun elegirSeriesBanda(series: Int) {
+        _seriesBanda.value = series
+        prefsCasa.edit().putInt(KEY_BANDA_SERIES, series).apply()
+    }
+
+    private val _repeticionesBanda = MutableStateFlow(
+        prefsCasa.getInt(KEY_BANDA_REPETICIONES, 0).takeIf { it in Banda.REPETICIONES }
+            ?: Banda.REPETICIONES_DE_PARTIDA
+    )
+    val repeticionesBanda: StateFlow<Int> = _repeticionesBanda.asStateFlow()
+
+    fun elegirRepeticionesBanda(repeticiones: Int) {
+        _repeticionesBanda.value = repeticiones
+        prefsCasa.edit().putInt(KEY_BANDA_REPETICIONES, repeticiones).apply()
     }
 
     /**
-     * Si la tarjeta sale en Hoy. A quien ya usaba la app le sale; quien la instala nueva
-     * los tiene en Rutinas y decide, porque no todo el mundo los necesita. Se guarda la
-     * primera vez para que no cambie sola al terminar la bienvenida.
+     * Si salen en Hoy, cada una por su lado. A quien ya usaba la app le salen; quien la
+     * instala nueva las tiene en Rutinas y decide, porque no todo el mundo las necesita. Se
+     * guarda la primera vez para que no cambie sola al terminar la bienvenida.
      */
-    private val _estirarEnHoy = MutableStateFlow(
-        if (prefsEstirar.contains(KEY_ESTIRAR_EN_HOY)) prefsEstirar.getBoolean(KEY_ESTIRAR_EN_HOY, false)
-        else prefs.contains(KEY_SEED_VERSION).also { ensenar ->
-            prefsEstirar.edit().putBoolean(KEY_ESTIRAR_EN_HOY, ensenar).apply()
-        }
-    )
+    private fun saleEnHoy(clave: String): Boolean =
+        if (prefsCasa.contains(clave)) prefsCasa.getBoolean(clave, false)
+        else prefs.contains(KEY_SEED_VERSION).also { prefsCasa.edit().putBoolean(clave, it).apply() }
+
+    private val _estirarEnHoy = MutableStateFlow(saleEnHoy(KEY_ESTIRAR_EN_HOY))
     val estirarEnHoy: StateFlow<Boolean> = _estirarEnHoy.asStateFlow()
 
     fun ensenarEstirarEnHoy(si: Boolean) {
         _estirarEnHoy.value = si
-        prefsEstirar.edit().putBoolean(KEY_ESTIRAR_EN_HOY, si).apply()
+        prefsCasa.edit().putBoolean(KEY_ESTIRAR_EN_HOY, si).apply()
+    }
+
+    private val _bandaEnHoy = MutableStateFlow(saleEnHoy(KEY_BANDA_EN_HOY))
+    val bandaEnHoy: StateFlow<Boolean> = _bandaEnHoy.asStateFlow()
+
+    fun ensenarBandaEnHoy(si: Boolean) {
+        _bandaEnHoy.value = si
+        prefsCasa.edit().putBoolean(KEY_BANDA_EN_HOY, si).apply()
     }
 
     /* ---------------- Rutinas ---------------- */
@@ -558,6 +602,10 @@ class GymViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_ESTIRAR_DIAS = "dias"
         private const val KEY_ESTIRAR_SEGUNDOS = "segundos"
         private const val KEY_ESTIRAR_EN_HOY = "en_hoy"
+        private const val KEY_BANDA_DIAS = "banda_dias"
+        private const val KEY_BANDA_SERIES = "banda_series"
+        private const val KEY_BANDA_REPETICIONES = "banda_repeticiones"
+        private const val KEY_BANDA_EN_HOY = "banda_en_hoy"
 
         /** Descanso entre series para ejercicios añadidos sueltos, sin rutina. */
         private const val DESCANSO_POR_DEFECTO = 90

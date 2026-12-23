@@ -1,12 +1,13 @@
 package com.alejandro.appgym.util
 
+import com.alejandro.appgym.data.PlanesAnteriores
 import com.alejandro.appgym.data.RoutineItem
 import com.alejandro.appgym.data.SeedData
 
 /**
  * Pone al día una rutina del plan que ya está en el móvil cuando sale una versión nueva.
  *
- * Compara tres listas: cómo la trajo la app ([SeedData.anteriores]), cómo está ahora y
+ * Compara tres listas: cómo la trajo la app ([PlanesAnteriores]), cómo está ahora y
  * cómo viene en la versión nueva. Lo que nadie ha tocado se actualiza; lo que ha
  * cambiado el usuario (un ejercicio quitado, cambiado o añadido, otras series, otro
  * descanso) se queda como lo dejó.
@@ -17,6 +18,29 @@ object ActualizarPlan {
 
     /** [guardar] va en orden y con su posición; los que tienen id 0 son nuevos. */
     data class Cambios(val borrar: List<RoutineItem>, val guardar: List<RoutineItem>)
+
+    /**
+     * De qué versión del plan sale lo que hay en el móvil, cuando no se sabe: la que más
+     * se le parece. Hace falta tras restaurar una copia de seguridad, que trae las rutinas
+     * pero no el número de versión.
+     */
+    fun partida(ahora: List<RoutineItem>, versiones: List<List<SeedData.Item>>): List<SeedData.Item> =
+        versiones.maxByOrNull { parecido(ahora, it) }.orEmpty()
+
+    private fun parecido(ahora: List<RoutineItem>, version: List<SeedData.Item>): Int {
+        val enComun = version.mapNotNull { v ->
+            ahora.firstOrNull { it.exerciseId == v.exerciseId }?.let { it to v }
+        }
+        val datosIguales = enComun.sumOf { (a, v) ->
+            listOf(
+                a.targetSets == v.sets, a.targetReps == v.reps, a.targetWeight == v.kg,
+                a.targetMinutes == v.minutes, a.restSeconds == v.rest
+            ).count { it }
+        }
+        // Un ejercicio de más o de menos pesa más que todos los datos de uno.
+        val distintos = (version.size - enComun.size) + (ahora.size - enComun.size)
+        return datosIguales - 6 * distintos
+    }
 
     fun mezclar(
         routineId: Long,

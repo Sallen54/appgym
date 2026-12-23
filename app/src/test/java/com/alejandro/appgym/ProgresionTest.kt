@@ -125,6 +125,32 @@ class ProgresionTest {
     }
 
     @Test
+    fun `si el siguiente peso es el doble no manda subir`() {
+        // 2,5 kg en polea: a 5 no se llega ni haciendo 25.
+        val rotacion = ExerciseCatalog.find("rotacion_externa_en_polea")
+        val quince = (1..2).map { serie(it, 2.5, 15) }
+        val s = Progresion.sugerir(rotacion, quince, 15, 2, 2.5)
+        assertEquals("16 a 25", s.rangoTexto)
+        assertFalse("No promete lo que no va a pasar", s.motivo.contains("subes"))
+
+        val veinticinco = (1..2).map { serie(it, 2.5, 25) }
+        val t = Progresion.sugerir(rotacion, veinticinco, 15, 2, 2.5)
+        assertFalse(t.sube)
+        assertEquals(2.5, t.kg, 0.001)
+        assertEquals(25, Progresion.repsDeArranque(t, veinticinco))
+    }
+
+    @Test
+    fun `en rutinas de pocas repeticiones tambien sube`() {
+        // Una rutina propia de 5 en 5: quedarse en 3 al subir es lo normal ahí.
+        val ultima = (1..3).map { serie(it, 60.0, 5) }
+        val s = Progresion.sugerir(prensaPecho, ultima, 5, 3, 0.0)
+        assertTrue(s.sube)
+        assertEquals(62.5, s.kg, 0.001)
+        assertEquals("3 a 5", s.rangoTexto)
+    }
+
+    @Test
     fun `si el peso era demasiado lo baja`() {
         val lateral = ExerciseCatalog.find("elevacion_lateral_con_mancuernas")
         val ultima = listOf(serie(1, 8.0, 6), serie(2, 8.0, 5), serie(3, 8.0, 5))

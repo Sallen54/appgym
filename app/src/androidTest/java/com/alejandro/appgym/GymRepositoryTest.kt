@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.alejandro.appgym.data.AppDatabase
 import com.alejandro.appgym.data.ExerciseCatalog
 import com.alejandro.appgym.data.GymRepository
+import com.alejandro.appgym.data.PlanesAnteriores
 import com.alejandro.appgym.data.Routine
 import com.alejandro.appgym.data.RoutineItem
 import com.alejandro.appgym.data.SeedData
@@ -403,7 +404,7 @@ class GymRepositoryTest {
     @Test
     fun resembrar_actualiza_los_ejercicios_de_una_rutina_ya_instalada() = runTest {
         val id = db.routineDao().insert(Routine(name = "Pierna B", planKey = "recomp"))
-        SeedData.anteriores.getValue("Pierna B").forEachIndexed { i, item ->
+        PlanesAnteriores.en(8, "Pierna B")!!.forEachIndexed { i, item ->
             db.routineDao().insertItem(
                 RoutineItem(
                     routineId = id, exerciseId = item.exerciseId, position = i, targetSets = item.sets,
@@ -412,7 +413,7 @@ class GymRepositoryTest {
                 )
             )
         }
-        repo.reseedPlan()
+        repo.reseedPlan(instalada = 8)
         val ids = repo.observeRoutineItems(id).first().map { it.exerciseId }
         assertEquals(SeedData.planNamed("Pierna B")!!.items.map { it.exerciseId }, ids)
     }

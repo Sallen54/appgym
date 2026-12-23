@@ -396,6 +396,10 @@ object ExerciseCatalog {
             "face_pull", "aperturas_invertidas_en_maquina", "pajaros_sentado",
             "aperturas_invertidas_con_mancuernas", "pajaros_tumbado"
         ),
+        "rotacion_externa_en_polea" to listOf(
+            "aperturas_con_banda_elastica", "face_pull", "aperturas_posteriores_en_polea",
+            "aperturas_invertidas_en_maquina", "pajaros_tumbado"
+        ),
         "extension_sobre_la_cabeza_con_cuerda" to listOf(
             "extension_de_triceps_sentado_con_mancuerna",
             "extension_de_triceps_de_pie_con_mancuerna",

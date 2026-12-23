@@ -1,6 +1,7 @@
 package com.alejandro.appgym.util
 
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
@@ -65,6 +66,9 @@ fun LocalDate.longText(): String {
     val month = month.getDisplayName(TextStyle.FULL, ES)
     return "$dow, $dayOfMonth de $month"
 }
+
+/** "Diciembre de 2026" */
+fun YearMonth.longText(): String = "${cap(month.getDisplayName(TextStyle.FULL, ES))} de $year"
 
 /** "20 jul" */
 fun LocalDate.shortText(): String {

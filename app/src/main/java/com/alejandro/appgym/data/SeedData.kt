@@ -22,7 +22,7 @@ package com.alejandro.appgym.data
 object SeedData {
 
     /** Sube este número para que la app sustituya los planes por una versión nueva. */
-    const val VERSION = 9
+    const val VERSION = 10
 
     data class Item(
         val exerciseId: String,
@@ -110,6 +110,9 @@ object SeedData {
                     Item("extension_sobre_la_cabeza_con_cuerda", 2, 12, rest = 60, kg = 12.5,
                         note = "Con los brazos por encima de la cabeza el tríceps crece más."),
                     Item("curl_inclinado_con_mancuernas", 2, 12, rest = 60, kg = 6.0),
+                    Item("rotacion_externa_en_polea", 2, 15, rest = 45, kg = 2.5,
+                        note = "Codo pegado al costado, un brazo y luego el otro. Es para cuidar el " +
+                            "hombro: ligero y despacio."),
                     Item("andar_en_cinta", 1, 0, minutes = 10, rest = 0,
                         note = "Inclinación al 8-12 % y paso rápido. $CARDIO_SUAVE")
                 )),
@@ -138,8 +141,8 @@ object SeedData {
                     Item("elevacion_en_plano_escapular", 2, 15, rest = 60, kg = 4.0,
                         note = "Como la lateral, pero con los brazos un poco adelantados: más " +
                             "cómodo para el hombro."),
-                    Item("face_pull", 2, 15, rest = 60, kg = 10.0,
-                        note = "Cuida el hombro. Poco peso y abre bien los codos."),
+                    Item("face_pull", 3, 15, rest = 60, kg = 10.0,
+                        note = "Cuida el hombro. Poco peso, abre bien los codos y junta las paletillas."),
                     Item("extension_de_triceps_con_cuerda", 2, 12, rest = 60, kg = 12.5,
                         note = "Con la misma cuerda del ejercicio anterior."),
                     Item("curl_martillo", 2, 12, rest = 60, kg = 8.0),
@@ -201,63 +204,4 @@ object SeedData {
 
     /** El plan con el que arranca la app. */
     const val DEFAULT_KEY = "recomp"
-
-    /**
-     * Las rutinas tal como venían en la versión 8 (y en la 7, las que ya existían), sin
-     * notas. Con esto [ActualizarPlan] distingue lo que trajo la app de lo que ha cambiado
-     * cada uno. Al publicar una versión nueva, aquí va la que se retira.
-     */
-    val anteriores: Map<String, List<Item>> = mapOf(
-        "Torso A" to listOf(
-            Item("press_de_pecho_en_maquina", 3, 10, rest = 120, kg = 30.0),
-            Item("jalon_al_pecho_agarre_ancho", 3, 12, rest = 120, kg = 40.0),
-            Item("press_inclinado_con_mancuernas", 3, 12, rest = 90, kg = 12.0),
-            Item("remo_en_polea_sentado", 3, 12, rest = 90, kg = 35.0),
-            Item("elevacion_lateral_con_mancuernas", 3, 15, rest = 60, kg = 6.0),
-            Item("extension_sobre_la_cabeza_con_cuerda", 2, 12, rest = 60, kg = 12.5),
-            Item("curl_inclinado_con_mancuernas", 2, 12, rest = 60, kg = 8.0),
-            Item("andar_en_cinta", 1, 0, minutes = 10, rest = 0)
-        ),
-        "Pierna A" to listOf(
-            Item("prensa_de_piernas", 3, 10, rest = 120, kg = 80.0),
-            Item("extension_de_cuadriceps", 3, 12, rest = 75, kg = 30.0),
-            Item("curl_femoral_sentado", 3, 12, rest = 75, kg = 30.0),
-            Item("elevacion_de_gemelos_de_pie", 3, 15, rest = 60, kg = 40.0),
-            Item("crunch_en_maquina", 3, 15, rest = 60, kg = 25.0),
-            Item("abductores_en_maquina", 2, 15, rest = 45, kg = 35.0),
-            Item("bicicleta_estatica", 1, 0, minutes = 12, rest = 0)
-        ),
-        "Torso B" to listOf(
-            Item("remo_iso_lateral_en_maquina", 3, 10, rest = 120, kg = 30.0),
-            Item("press_de_hombro_en_maquina", 3, 10, rest = 120, kg = 25.0),
-            Item("jalon_agarre_supino", 3, 12, rest = 90, kg = 35.0),
-            Item("contractor_de_pecho_peck_deck", 3, 15, rest = 75, kg = 25.0),
-            Item("face_pull", 3, 15, rest = 60, kg = 15.0),
-            Item("curl_martillo", 2, 12, rest = 60, kg = 10.0),
-            Item("extension_de_triceps_con_cuerda", 2, 12, rest = 60, kg = 15.0),
-            Item("eliptica", 1, 0, minutes = 10, rest = 0)
-        ),
-        "Pierna B" to listOf(
-            Item("peso_muerto_rumano_con_mancuernas", 3, 10, rest = 120, kg = 14.0),
-            Item("sentadilla_goblet", 3, 12, rest = 90, kg = 16.0),
-            Item("curl_femoral_tumbado", 3, 12, rest = 75, kg = 25.0),
-            Item("patada_de_gluteo_en_polea", 3, 15, rest = 60, kg = 10.0),
-            Item("gemelos_en_prensa", 3, 15, rest = 60, kg = 60.0),
-            Item("pallof_press", 3, 12, rest = 45, kg = 10.0),
-            Item("escaladora", 1, 0, minutes = 12, rest = 0)
-        ),
-        "Cuerpo entero" to listOf(
-            Item("prensa_de_piernas", 3, 12, rest = 90, kg = 70.0),
-            Item("press_de_pecho_en_maquina", 3, 12, rest = 90, kg = 25.0),
-            Item("jalon_al_pecho_agarre_ancho", 3, 12, rest = 90, kg = 35.0),
-            Item("press_de_hombro_en_maquina", 3, 12, rest = 60, kg = 20.0),
-            Item("curl_femoral_sentado", 3, 12, rest = 60, kg = 25.0),
-            Item("crunch_en_maquina", 3, 15, rest = 45, kg = 20.0),
-            Item("remo_ergometro", 1, 0, minutes = 10, rest = 0)
-        ),
-        "Cardio" to listOf(
-            Item("andar_en_cinta", 1, 0, minutes = 25, rest = 0),
-            Item("bicicleta_estatica", 1, 0, minutes = 15, rest = 0)
-        )
-    )
 }

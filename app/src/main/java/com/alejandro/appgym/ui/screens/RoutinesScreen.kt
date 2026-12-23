@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -49,11 +50,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.alejandro.appgym.GymViewModel
+import com.alejandro.appgym.data.Banda
 import com.alejandro.appgym.data.Estiramientos
 import com.alejandro.appgym.data.Routine
 import com.alejandro.appgym.data.RoutineItem
@@ -62,6 +65,7 @@ import com.alejandro.appgym.ui.Routes
 import com.alejandro.appgym.ui.components.Badge
 import com.alejandro.appgym.ui.components.Gutter
 import com.alejandro.appgym.ui.components.ScreenHeader
+import com.alejandro.appgym.ui.theme.Casa
 import com.alejandro.appgym.ui.theme.Control
 import com.alejandro.appgym.ui.theme.GroupBiceps
 import com.alejandro.appgym.ui.theme.GroupTriceps
@@ -82,6 +86,8 @@ fun RoutinesScreen(vm: GymViewModel, nav: NavHostController) {
     val routines by vm.routines.collectAsStateWithLifecycle()
     val items by vm.routineItems.collectAsStateWithLifecycle()
     val segundosEstirar by vm.segundosEstirar.collectAsStateWithLifecycle()
+    val seriesBanda by vm.seriesBanda.collectAsStateWithLifecycle()
+    val repeticionesBanda by vm.repeticionesBanda.collectAsStateWithLifecycle()
     val accent = MaterialTheme.colorScheme.primary
 
     var showDialog by remember { mutableStateOf(false) }
@@ -138,96 +144,29 @@ fun RoutinesScreen(vm: GymViewModel, nav: NavHostController) {
             }
 
             item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Gutter)
-                        .clip(MaterialTheme.shapes.large)
-                        .background(Control)
-                        .clickable { nav.navigate(Routes.STRETCH) }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(GroupTriceps.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Rounded.SelfImprovement, null,
-                            tint = GroupTriceps,
-                            modifier = Modifier.size(23.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "Estiramientos en casa",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "Zona lumbar y piernas · ${Estiramientos.minutos(segundosEstirar)} min",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = TextSecondary
-                        )
-                    }
-                    Icon(
-                        Icons.Rounded.ChevronRight, null,
-                        tint = TextTertiary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                FilaAcceso(
+                    icon = Icons.Rounded.SelfImprovement,
+                    color = GroupTriceps,
+                    titulo = "Estiramientos en casa",
+                    detalle = "Hombro, espalda y piernas · ${Estiramientos.minutos(segundosEstirar)} min",
+                    onClick = { nav.navigate(Routes.STRETCH) }
+                )
                 Spacer(Modifier.height(12.dp))
-            }
-
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Gutter)
-                        .clip(MaterialTheme.shapes.large)
-                        .background(Control)
-                        .clickable { nav.navigate(Routes.PLAN) }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(GroupBiceps.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.MenuBook, null,
-                            tint = GroupBiceps,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "Consejos",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "Cómo subir peso, comida y descanso",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = TextSecondary
-                        )
-                    }
-                    Icon(
-                        Icons.Rounded.ChevronRight, null,
-                        tint = TextTertiary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                FilaAcceso(
+                    icon = Icons.Rounded.Home,
+                    color = Casa,
+                    titulo = "Banda elástica en casa",
+                    detalle = "Hombro y espalda · ${Banda.minutos(seriesBanda, repeticionesBanda)} min",
+                    onClick = { nav.navigate(Routes.BAND) }
+                )
+                Spacer(Modifier.height(12.dp))
+                FilaAcceso(
+                    icon = Icons.AutoMirrored.Rounded.MenuBook,
+                    color = GroupBiceps,
+                    titulo = "Consejos",
+                    detalle = "Cómo subir peso, comida y descanso",
+                    onClick = { nav.navigate(Routes.PLAN) }
+                )
             }
 
             if (propias.isNotEmpty()) {
@@ -262,6 +201,48 @@ fun RoutinesScreen(vm: GymViewModel, nav: NavHostController) {
                 showDialog = false
                 vm.createRoutine(name, "", 0)
             }
+        )
+    }
+}
+
+/** Acceso a lo que no es una rutina del gym: lo de casa y los consejos. */
+@Composable
+private fun FilaAcceso(
+    icon: ImageVector,
+    color: Color,
+    titulo: String,
+    detalle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Gutter)
+            .clip(MaterialTheme.shapes.large)
+            .background(Control)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(46.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(color.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Spacer(Modifier.height(2.dp))
+            Text(detalle, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
+        }
+        Icon(
+            Icons.Rounded.ChevronRight, null,
+            tint = TextTertiary,
+            modifier = Modifier.size(20.dp)
         )
     }
 }

@@ -86,7 +86,10 @@ val MuscleRamp = listOf(
 
 fun muscleColor(nivel: Int): Color = MuscleRamp[nivel.coerceIn(0, MuscleRamp.lastIndex)]
 
-/* ---- Figuras de los estiramientos (data/Posturas.kt); la zona que se estira va en Volt ---- */
+/** Lo que se hace en casa: su punto en la semana y en el calendario. El del gym es [Volt]. */
+val Casa = Color(0xFF92BFE0)
+
+/* ---- Figuras de los ejercicios de casa (data/Posturas.kt); la zona que trabaja va en Volt ---- */
 val FiguraPiel = Color(0xFFEADFCA)
 val FiguraCamiseta = Color(0xFFB0A690)
 val FiguraPantalon = Color(0xFF6E6753)
@@ -94,6 +97,8 @@ val FiguraPelo = Color(0xFF6B5C45)
 val FiguraPielLejos = Color(0xFFA0957F)      // el brazo y la pierna del otro lado
 val FiguraPantalonLejos = Color(0xFF4E4839)
 val FiguraObjeto = Color(0xFF494335)         // silla, pared
+val FiguraPalo = Color(0xFF94805A)
+val FiguraBanda = Color(0xFF92BFE0)
 val FiguraSuelo = Color(0xFF3A352B)
 
 val AccentPalette = listOf(Volt, GroupChest, GroupBack, GroupShoulder, GroupBiceps, GroupTriceps, GroupLegs, GroupCardio)

@@ -1,7 +1,6 @@
 package com.alejandro.appgym.util
 
 import com.alejandro.appgym.data.BodyWeight
-import com.alejandro.appgym.data.Estiramientos
 import com.alejandro.appgym.data.ExerciseCatalog
 import com.alejandro.appgym.data.SetEntry
 import com.alejandro.appgym.data.WorkoutSession
@@ -28,7 +27,9 @@ object ReportBuilder {
         weights: List<BodyWeight>,
         today: LocalDate = LocalDate.now(),
         /** Días (epochDay) en los que se hicieron los estiramientos de casa. */
-        estirados: Set<Long> = emptySet()
+        estirados: Set<Long> = emptySet(),
+        /** Y los ejercicios con banda elástica. */
+        conBanda: Set<Long> = emptySet()
     ): String {
         val sb = StringBuilder()
         val done = sets.filter { it.done }
@@ -100,8 +101,10 @@ object ReportBuilder {
             line("Duración media de sesión: ${media.durationText()}")
         }
         if (cardioMin > 0) line("Cardio acumulado: $cardioMin min")
-        val estiradosMes = Estiramientos.hechosEn(estirados, today.toEpochDay(), 30)
+        val estiradosMes = hechosEn(estirados, today, 30)
         if (estiradosMes > 0) line("Estiramientos en casa: $estiradosMes de los últimos 30 días")
+        val bandaMes = hechosEn(conBanda, today, 30)
+        if (bandaMes > 0) line("Banda elástica en casa: $bandaMes de los últimos 30 días")
         rule()
 
         /* ---------------- Volumen por semana ---------------- */
