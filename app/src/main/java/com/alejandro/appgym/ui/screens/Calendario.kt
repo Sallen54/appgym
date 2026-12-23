@@ -65,6 +65,8 @@ import java.time.YearMonth
 fun TiraDeDias(
     seleccionado: LocalDate,
     marcas: Marcas,
+    /** Si debajo se cuentan los días de gym y de casa de la semana. */
+    conResumen: Boolean,
     onSelect: (LocalDate) -> Unit,
     onCalendario: () -> Unit
 ) {
@@ -133,8 +135,10 @@ fun TiraDeDias(
             }
         }
 
-        Spacer(Modifier.height(6.dp))
-        ResumenMarcas(marcas.entre(lunes, dias.last()))
+        if (conResumen) {
+            Spacer(Modifier.height(6.dp))
+            ResumenMarcas(marcas.entre(lunes, dias.last()))
+        }
     }
 }
 

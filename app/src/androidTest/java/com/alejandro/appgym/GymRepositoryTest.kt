@@ -142,9 +142,9 @@ class GymRepositoryTest {
     @Test
     fun cargar_una_rutina_repite_peso_si_no_se_completo_el_rango() = runTest {
         repo.seedPlan()
-        val pecho = repo.observeRoutines().first().first { it.name == "Torso A" }
+        val pecho = repo.observeRoutines().first().first { it.name == "Pecho y espalda" }
 
-        // La última vez: 34 kg pero sin llegar a 10 en todas (Torso A pide 3 series de 8 a 10).
+        // La última vez: 34 kg pero sin llegar a 10 en todas (Pecho y espalda pide 3 series de 8 a 10).
         val antes = repo.sessionForDate(hoy.minusDays(7))
         repo.addExerciseToSession(antes.id, "press_de_pecho_en_maquina")
         val hecha = db.setDao().setsFor(antes.id, "press_de_pecho_en_maquina").first()
@@ -162,7 +162,7 @@ class GymRepositoryTest {
     @Test
     fun cargar_una_rutina_sube_peso_si_se_completo_el_rango() = runTest {
         repo.seedPlan()
-        val pecho = repo.observeRoutines().first().first { it.name == "Torso A" }
+        val pecho = repo.observeRoutines().first().first { it.name == "Pecho y espalda" }
 
         val antes = repo.sessionForDate(hoy.minusDays(3))
         repo.addExerciseToSession(antes.id, "press_de_pecho_en_maquina")
@@ -182,7 +182,7 @@ class GymRepositoryTest {
     @Test
     fun sin_historial_se_usa_el_peso_de_partida() = runTest {
         repo.seedPlan()
-        val pecho = repo.observeRoutines().first().first { it.name == "Torso A" }
+        val pecho = repo.observeRoutines().first().first { it.name == "Pecho y espalda" }
         val s = repo.sessionForDate(hoy)
         repo.applyRoutine(s.id, pecho.id)
         val press = db.setDao().setsFor(s.id, "press_de_pecho_en_maquina")
@@ -238,16 +238,16 @@ class GymRepositoryTest {
 
     @Test
     fun resembrar_retira_las_rutinas_que_ya_no_existen() = runTest {
-        repo.createRoutine("Inicio · Día A", "", 4)
+        delPlanViejo("Inicio · Día A")
         repo.reseedPlan()
         val nombres = repo.observeRoutines().first().map { it.name }
         assertTrue("La rutina retirada sigue ahí", !nombres.contains("Inicio · Día A"))
-        assertTrue(nombres.contains("Torso A"))
+        assertTrue(nombres.contains("Pecho y espalda"))
     }
 
     @Test
     fun resembrar_retira_una_rutina_usada_sin_tocar_el_historial() = runTest {
-        val vieja = repo.createRoutine("Torso A · empuje", "", 4)
+        val vieja = delPlanViejo("Torso A · empuje")
         val s = repo.sessionForDate(hoy.minusDays(2), title = "Torso A · empuje")
         repo.updateSession(s.copy(routineId = vieja))
         repo.addExerciseToSession(s.id, "press_de_pecho_en_maquina")
@@ -262,11 +262,48 @@ class GymRepositoryTest {
         assertEquals(3, db.setDao().setsFor(s.id, "press_de_pecho_en_maquina").size)
     }
 
+    /** Una rutina que puso la app en otra versión: lleva clave de plan, las hechas a mano no. */
+    private suspend fun delPlanViejo(nombre: String): Long =
+        db.routineDao().insert(Routine(name = nombre, planKey = "recomp"))
+
     @Test
     fun resembrar_no_toca_las_rutinas_propias() = runTest {
-        repo.createRoutine("Mi espalda", "", 0)
+        // Ni aunque se llamen como una del plan de ahora o de una versión retirada.
+        val mias = listOf("Mi espalda", "Pecho y espalda", "Pecho y bíceps").map { repo.createRoutine(it, "", 0) }
         repo.reseedPlan()
-        assertTrue(repo.observeRoutines().first().any { it.name == "Mi espalda" })
+        val rutinas = repo.observeRoutines().first()
+        mias.forEach { id -> assertEquals("", rutinas.first { it.id == id }.planKey) }
+        assertTrue(rutinas.any { it.name == "Pecho y espalda" && it.planKey == "recomp" })
+    }
+
+    @Test
+    fun una_rutina_que_cambia_de_nombre_sigue_siendo_la_misma() = runTest {
+        // Torso A pasa a ser Pecho y espalda: con lo que quitó, y con sus días ya hechos.
+        val id = delPlanViejo("Torso A")
+        PlanesAnteriores.en(10, SeedData.planNamed("Pecho y espalda")!!)!!
+            .filter { it.exerciseId != "curl_inclinado_con_mancuernas" }
+            .forEachIndexed { i, item ->
+                db.routineDao().insertItem(
+                    RoutineItem(
+                        routineId = id, exerciseId = item.exerciseId, position = i, targetSets = item.sets,
+                        targetReps = item.reps, targetWeight = item.kg, targetMinutes = item.minutes,
+                        restSeconds = item.rest, note = "La nota larga de antes"
+                    )
+                )
+            }
+        val s = repo.sessionForDate(hoy.minusDays(2), title = "Torso A")
+        repo.updateSession(s.copy(routineId = id))
+
+        repo.reseedPlan(instalada = 10)
+
+        val rutinas = repo.observeRoutines().first()
+        assertEquals("Pecho y espalda", rutinas.first { it.id == id }.name)
+        assertEquals(6, rutinas.size)
+        assertTrue(rutinas.none { it.name == "Torso A" })
+        val items = repo.observeRoutineItems(id).first()
+        assertTrue("curl_inclinado_con_mancuernas" !in items.map { it.exerciseId })
+        assertEquals("Baja en dos segundos.", items.first().note)
+        assertEquals(id, db.sessionDao().findById(s.id)!!.routineId)
     }
 
     @Test
@@ -274,7 +311,7 @@ class GymRepositoryTest {
         repo.seedPlan()
         val rutinas = repo.observeRoutines().first()
         assertTrue(rutinas.all { it.planKey == "recomp" })
-        assertEquals("recomp", rutinas.first { it.name == "Torso A" }.planKey)
+        assertEquals("recomp", rutinas.first { it.name == "Pecho y espalda" }.planKey)
         assertEquals(6, rutinas.size)
     }
 
@@ -394,7 +431,7 @@ class GymRepositoryTest {
     @Test
     fun cambiar_siempre_cambia_la_rutina_en_su_sitio() = runTest {
         repo.seedPlan()
-        val rutina = repo.observeRoutines().first().first { it.name == "Pierna B" }
+        val rutina = repo.observeRoutines().first().first { it.name == "Glúteo y pierna" }
         repo.swapInRoutine(rutina.id, "sentadilla_goblet", "zancada_con_mancuernas")
         val ids = repo.observeRoutineItems(rutina.id).first().map { it.exerciseId }
         assertEquals("zancada_con_mancuernas", ids[1])
@@ -404,7 +441,7 @@ class GymRepositoryTest {
     @Test
     fun resembrar_actualiza_los_ejercicios_de_una_rutina_ya_instalada() = runTest {
         val id = db.routineDao().insert(Routine(name = "Pierna B", planKey = "recomp"))
-        PlanesAnteriores.en(8, "Pierna B")!!.forEachIndexed { i, item ->
+        PlanesAnteriores.en(8, SeedData.planNamed("Glúteo y pierna")!!)!!.forEachIndexed { i, item ->
             db.routineDao().insertItem(
                 RoutineItem(
                     routineId = id, exerciseId = item.exerciseId, position = i, targetSets = item.sets,
@@ -415,7 +452,7 @@ class GymRepositoryTest {
         }
         repo.reseedPlan(instalada = 8)
         val ids = repo.observeRoutineItems(id).first().map { it.exerciseId }
-        assertEquals(SeedData.planNamed("Pierna B")!!.items.map { it.exerciseId }, ids)
+        assertEquals(SeedData.planNamed("Glúteo y pierna")!!.items.map { it.exerciseId }, ids)
     }
 
     @Test

@@ -95,7 +95,7 @@ fun RoutinesScreen(vm: GymViewModel, nav: NavHostController) {
     // Las creadas a mano, más cualquiera que quedara de un plan retirado: si no,
     // desaparecerían de la vista aunque sigan en la base de datos.
     val delPlan = SeedData.plans.map { it.name }.toSet()
-    val propias = routines.filter { it.name !in delPlan }
+    val propias = routines.filter { it.planKey.isBlank() || it.name !in delPlan }
     val grupos = SeedData.groups
 
     fun empezar(id: Long) {
@@ -132,7 +132,9 @@ fun RoutinesScreen(vm: GymViewModel, nav: NavHostController) {
         LazyColumn(contentPadding = PaddingValues(top = 6.dp, bottom = 30.dp)) {
 
             items(grupos, key = { it.key }) { grupo ->
-                val dias = grupo.days.mapNotNull { d -> routines.firstOrNull { it.name == d.name } }
+                val dias = grupo.days.mapNotNull { d ->
+                    routines.firstOrNull { it.name == d.name && it.planKey.isNotBlank() }
+                }
                 PlanActivo(
                     grupo = grupo,
                     dias = dias,
@@ -287,7 +289,8 @@ private fun PlanActivo(
                 val own = items.filter { it.routineId == dia.id }
                 DiaFila(
                     nombre = dia.name,
-                    detalle = (SeedData.planNamed(dia.name)?.focus ?: "${own.size} ejercicios"),
+                    detalle = SeedData.planNamed(dia.name)?.let { "${it.focus} · ${it.minutos} min" }
+                        ?: "${own.size} ejercicios",
                     destacado = false,
                     fondo = Ink.copy(alpha = 0.55f),
                     onClick = { onAbrir(dia.id) },

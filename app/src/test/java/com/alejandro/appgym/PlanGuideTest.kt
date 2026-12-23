@@ -19,14 +19,46 @@ class PlanGuideTest {
     }
 
     @Test
-    fun `esta torso y pierna en dos versiones mas cuerpo entero y cardio`() {
+    fun `hay dos de torso y dos de pierna que se alternan, cuerpo entero y cardio`() {
         assertEquals(
-            listOf("Torso A", "Pierna A", "Torso B", "Pierna B", "Cuerpo entero", "Cardio"),
+            listOf("Pecho y espalda", "Pierna y abdomen", "Hombro y espalda", "Glúteo y pierna", "Cuerpo entero", "Cardio"),
             plan.days.map { it.name }
         )
     }
 
-    private val divididas get() = plan.days.filter { it.name.startsWith("Torso") || it.name.startsWith("Pierna") }
+    private val torso = listOf("Pecho y espalda", "Hombro y espalda")
+    private val pierna = listOf("Pierna y abdomen", "Glúteo y pierna")
+    private val divididas get() = plan.days.filter { it.name in torso + pierna }
+
+    @Test
+    fun `cada rutina se llama por lo que mas trabaja`() {
+        // El nombre es lo único que se lee para elegir: no puede prometer otra cosa.
+        val enElCatalogo = mapOf(
+            "Pecho" to setOf("Pecho"), "espalda" to setOf("Espalda"), "Hombro" to setOf("Hombros"),
+            "Pierna" to setOf("Cuádriceps"), "pierna" to setOf("Femorales"), "abdomen" to setOf("Abdomen"),
+            "Glúteo" to setOf("Glúteos")
+        )
+        divididas.forEach { dia ->
+            val series = directas(dia)
+            dia.name.split(" y ").forEach { palabra ->
+                val grupos = enElCatalogo.getValue(palabra)
+                assertTrue("«${dia.name}» solo da ${series} a $palabra", grupos.sumOf { series[it] ?: 0 } >= 3)
+            }
+        }
+        // Las dos de torso se distinguen por la primera palabra: es de lo que más llevan.
+        torso.zip(listOf("Pecho", "Hombros")).forEach { (nombre, grupo) ->
+            val series = directas(plan.days.first { it.name == nombre })
+            assertEquals(nombre, series.values.max(), series[grupo])
+        }
+    }
+
+    @Test
+    fun `los trucos caben en una linea`() {
+        // Se leen entre series, con el móvil en una mano.
+        SeedData.plans.flatMap { it.items }.forEach {
+            assertTrue("«${it.note}» es largo", it.note.length <= 42)
+        }
+    }
 
     /** Series que una rutina da a cada grupo como principal. */
     private fun directas(dia: SeedData.Plan): Map<String, Int> {
@@ -99,7 +131,7 @@ class PlanGuideTest {
 
     @Test
     fun `ninguna rutina con torso empuja bastante mas de lo que tira`() {
-        plan.days.filter { it.name.startsWith("Torso") || it.name == "Cuerpo entero" }.forEach { dia ->
+        plan.days.filter { it.name in torso || it.name == "Cuerpo entero" }.forEach { dia ->
             fun series(s: Musculos.Sentido) = dia.items
                 .filter { Musculos.sentido(ExerciseCatalog.find(it.exerciseId)!!) == s }
                 .sumOf { it.sets }
@@ -112,7 +144,7 @@ class PlanGuideTest {
     @Test
     fun `el hombro lateral se trabaja los dos dias de torso`() {
         // El catálogo solo dice «Hombros», así que el recuento por grupo no lo ve.
-        listOf("Torso A", "Torso B").forEach { nombre ->
+        torso.forEach { nombre ->
             assertTrue(
                 nombre,
                 plan.days.first { it.name == nombre }.items.any {
@@ -172,10 +204,10 @@ class PlanGuideTest {
             .filter { !it.isCardio }
             .map { it.group }
             .toSet()
-        listOf("Torso A", "Torso B").forEach {
+        torso.forEach {
             assertTrue("«$it» con pierna", "Pierna" !in grupos(it))
         }
-        listOf("Pierna A", "Pierna B").forEach {
+        pierna.forEach {
             assertTrue("«$it» con torso", grupos(it).all { g -> g == "Pierna" || g == "Core" })
         }
     }
@@ -199,8 +231,9 @@ class PlanGuideTest {
 
     @Test
     fun `ninguna rutina actual esta marcada como obsoleta`() {
-        SeedData.plans.forEach {
-            assertTrue("«${it.name}» se borraría al resembrar", it.name !in SeedData.obsoleteNames)
+        // Ni con el nombre de antes: se borraría en vez de cambiar de nombre.
+        SeedData.plans.flatMap { listOfNotNull(it.name, it.antes) }.forEach {
+            assertTrue("«$it» se borraría al resembrar", it !in SeedData.obsoleteNames)
         }
     }
 

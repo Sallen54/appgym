@@ -134,8 +134,9 @@ interface RoutineDao {
     @Query("SELECT COALESCE(MAX(position), -1) FROM routine_items WHERE routineId = :routineId")
     suspend fun maxItemPosition(routineId: Long): Int
 
-    @Query("SELECT * FROM routines WHERE name = :name LIMIT 1")
-    suspend fun findByName(name: String): Routine?
+    /** Una rutina que puso la app. Las hechas a mano pueden llamarse igual y no se tocan. */
+    @Query("SELECT * FROM routines WHERE name = :name AND planKey != '' LIMIT 1")
+    suspend fun findInPlan(name: String): Routine?
 
     @Insert
     suspend fun insert(routine: Routine): Long

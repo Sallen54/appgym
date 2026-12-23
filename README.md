@@ -14,7 +14,7 @@ Kotlin + Jetpack Compose (Material 3) + Room. Sin conexión a internet: todo es 
 ## Qué hace
 
 **Hoy** — eliges qué entrenas (la rutina que toca sale marcada) y cada ejercicio trae
-sus series, repeticiones y kilos sugeridos, con el porqué en una frase. Al marcar una
+sus series, repeticiones y kilos sugeridos; el porqué, si lo tocas. Al marcar una
 serie arranca el descanso, que vibra al terminar aunque tengas el móvil bloqueado.
 También la hora de entrada y salida, y una tira de días para moverte por el calendario, con
 un punto lima los días de gym y otro azul los de casa.
@@ -23,7 +23,7 @@ un punto lima los días de gym y otro azul los de casa.
 y filtros por grupo muscular. Al abrir uno ves tu mejor marca, la evolución del peso y un
 botón que busca en YouTube cómo se hace.
 
-**Rutinas** — las del plan (Torso A y B, Pierna A y B, Cuerpo entero y Cardio) y las que
+**Rutinas** — las del plan (Pecho y espalda, Pierna y abdomen…) y las que
 crees tú, con series, repeticiones, peso de partida y descanso por ejercicio.
 
 **En casa** — dos sesiones guiadas aparte del gym, que no cuentan como entreno. Doce
@@ -72,8 +72,8 @@ app/src/main/
 ## El plan cargado
 
 Si en la bienvenida eliges empezar con plan, se carga **Grasa y tono**
-(`data/SeedData.kt`): Torso A, Pierna A, Torso B y Pierna B, más Cuerpo entero y Cardio,
-sin días fijos. Cada día pulsas la que toca (la app marca la que más tiempo llevas sin
+(`data/SeedData.kt`): Pecho y espalda, Pierna y abdomen, Hombro y espalda y Glúteo y
+pierna, más Cuerpo entero y Cardio, sin días fijos. Cada día pulsas la que toca (la app marca la que más tiempo llevas sin
 hacer, que va alternando torso y pierna) y te sale qué hacer: series, repeticiones y
 kilos sugeridos según lo que hiciste la última vez (`util/Progresion.kt`). Yendo 4 días,
 cada músculo se trabaja dos veces por semana, con ejercicios distintos en cada una.

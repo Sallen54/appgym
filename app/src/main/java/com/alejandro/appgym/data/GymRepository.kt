@@ -295,7 +295,7 @@ class GymRepository(
      */
     suspend fun reseedPlan(instalada: Int? = null) {
         for (nombre in SeedData.obsoleteNames) {
-            val vieja = routines.findByName(nombre) ?: continue
+            val vieja = routines.findInPlan(nombre) ?: continue
             sessions.detachRoutine(vieja.id)
             routines.deleteRoutine(vieja.id)
         }
@@ -312,35 +312,34 @@ class GymRepository(
      */
     suspend fun seedPlan(instalada: Int? = null) {
         for (plan in SeedData.plans) {
-            val existente = routines.findByName(plan.name)
-            if (existente != null) {
-                routines.update(
-                    existente.copy(planKey = plan.key, dayHint = "", accent = plan.accent)
+            val existente = routines.findInPlan(plan.name)
+                ?: plan.antes?.let { routines.findInPlan(it) }
+
+            if (existente == null) {
+                val routineId = routines.insert(
+                    Routine(name = plan.name, planKey = plan.key, dayHint = "", accent = plan.accent)
                 )
-                // Sin clave de plan es una hecha a mano que se llama igual: no se toca.
-                if (existente.planKey.isNotBlank()) {
-                    val ahora = routines.itemsOf(existente.id)
-                    val cambios = ActualizarPlan.mezclar(
-                        routineId = existente.id,
-                        antes = instalada?.let { PlanesAnteriores.en(it, plan.name) }
-                            ?: ActualizarPlan.partida(
-                                ahora, listOf(plan.items) + PlanesAnteriores.de(plan.name)
-                            ),
-                        ahora = ahora,
-                        nuevo = plan.items
-                    )
-                    cambios.borrar.forEach { routines.deleteItem(it) }
-                    cambios.guardar.forEach {
-                        if (it.id == 0L) routines.insertItem(it) else routines.updateItem(it)
-                    }
+                plan.items.forEachIndexed { index, item ->
+                    routines.insertItem(item.comoItem(routineId).copy(position = index))
                 }
                 continue
             }
-            val routineId = routines.insert(
-                Routine(name = plan.name, planKey = plan.key, dayHint = "", accent = plan.accent)
+
+            // Conserva el id: los días ya hechos siguen contando como de esta rutina.
+            routines.update(
+                existente.copy(name = plan.name, planKey = plan.key, dayHint = "", accent = plan.accent)
             )
-            plan.items.forEachIndexed { index, item ->
-                routines.insertItem(item.comoItem(routineId).copy(position = index))
+            val ahora = routines.itemsOf(existente.id)
+            val cambios = ActualizarPlan.mezclar(
+                routineId = existente.id,
+                antes = instalada?.let { PlanesAnteriores.en(it, plan) }
+                    ?: ActualizarPlan.partida(ahora, listOf(plan.items) + PlanesAnteriores.de(plan)),
+                ahora = ahora,
+                nuevo = plan.items
+            )
+            cambios.borrar.forEach { routines.deleteItem(it) }
+            cambios.guardar.forEach {
+                if (it.id == 0L) routines.insertItem(it) else routines.updateItem(it)
             }
         }
     }

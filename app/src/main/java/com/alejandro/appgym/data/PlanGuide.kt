@@ -60,20 +60,20 @@ object PlanGuide {
         Seccion(
             id = "semana",
             titulo = "Cómo elegir cada día",
-            resumen = "Torso y pierna, sin días fijos",
-            destacado = "Pulsa la rutina marcada: es la que más tiempo llevas sin hacer, y así " +
-                "se van alternando torso y pierna.",
+            resumen = "La que pone «Te toca»",
+            destacado = "«Te toca» es la que más tiempo llevas sin hacer: así un día va la parte " +
+                "de arriba y otro la pierna. Si te apetece otra, pulsa otra.",
             bloques = listOf(
                 Bloque(
                     "Cuántos días",
                     "No hace falta decidirlo de antemano. Con 4 días a la semana haces las " +
-                        "cuatro (Torso A, Pierna A, Torso B, Pierna B) y cada músculo se trabaja " +
+                        "cuatro primeras y cada músculo se trabaja " +
                         "dos veces. Con 3, vas rotando y cada músculo sale una vez y media por " +
                         "semana, que al volver está bien. Con 5, las cuatro más Cardio. Si una " +
                         "semana solo puedes ir dos días, haz Cuerpo entero las dos veces."
                 ),
                 Bloque(
-                    "Por qué torso y pierna",
+                    "Por qué cada músculo sale dos veces",
                     "Repartir un músculo en dos días rinde más que meter todas sus series en " +
                         "uno: pasadas unas 10 series seguidas del mismo músculo, las siguientes " +
                         "apenas suman. Por eso cada día lleva unas 5 o 6 series de cada grupo, y " +

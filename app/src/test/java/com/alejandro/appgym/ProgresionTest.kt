@@ -266,6 +266,28 @@ class ProgresionTest {
     }
 
     @Test
+    fun `lo que se lee entre series cabe en una linea`() {
+        fun breve(ultima: List<SetEntry>, dias: Long? = null, inicial: Double = 0.0) =
+            Progresion.sugerir(prensaPecho, ultima, 12, 3, inicial, diasSinHacer = dias).breve
+
+        assertEquals("La última vez: 12 con 30 kg", breve((1..3).map { serie(it, 30.0, 12) }))
+        assertEquals(
+            "La última vez: 12, 11 y 10 con 32,5 kg",
+            breve(listOf(serie(1, 32.5, 12), serie(2, 32.5, 11), serie(3, 32.5, 10)))
+        )
+        assertEquals("La última vez: 12", breve((1..3).map { serie(it, 0.0, 12) }))
+        assertEquals("Tras 17 semanas, algo menos de peso", breve((1..3).map { serie(it, 40.0, 12) }, dias = 120))
+        assertEquals("Primera vez: ajusta tú el peso", breve(emptyList(), inicial = 30.0))
+        assertEquals("Primera vez: busca tu peso", breve(emptyList()))
+
+        val sinCarga = ExerciseCatalog.find("elevacion_de_piernas_en_banco")
+        assertEquals(
+            "Primera vez: haz las que puedas",
+            Progresion.sugerir(sinCarga, emptyList(), 15, 3, 0.0).breve
+        )
+    }
+
+    @Test
     fun `la primera vez se apunta al alto del rango`() {
         val s = Progresion.sugerir(prensaPecho, emptyList(), 12, 3, 25.0)
         assertEquals(12, Progresion.repsDeArranque(s, emptyList()))

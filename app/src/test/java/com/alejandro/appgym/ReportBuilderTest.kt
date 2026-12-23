@@ -144,7 +144,7 @@ class ReportBuilderTest {
     fun `siguiendo el plan el informe sale equilibrado`() {
         // El hombro posterior tira y las laterales no empujan: contarlas mal daba un aviso.
         val s = session(1, hoy)
-        val sets = SeedData.plans.filter { it.name.startsWith("Torso") }.flatMap { it.items }
+        val sets = SeedData.plans.filter { it.name.endsWith("y espalda") }.flatMap { it.items }
             .filter { it.kg > 0 }
             .flatMap { item ->
                 (1..item.sets).map {

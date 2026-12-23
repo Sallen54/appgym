@@ -3,9 +3,10 @@ package com.alejandro.appgym.data
 /**
  * El plan que trae la app: perder grasa, tonificar y ganar algo de músculo.
  *
- * Torso y pierna, cada uno en dos versiones (A y B), sin días fijos: cada día se
- * pulsa la que toca y la app marca la que más tiempo lleva sin hacerse, que va
- * alternando torso y pierna. Yendo 4 días, cada músculo se trabaja 2 veces por
+ * Dos rutinas de torso y dos de pierna, sin días fijos: cada día se pulsa la que toca y
+ * la app marca la que más tiempo lleva sin hacerse, que va alternando torso y pierna. Se
+ * llaman por lo que más trabajan; hasta la versión 10 eran Torso A, Pierna A, Torso B y
+ * Pierna B, y no se entendía. Yendo 4 días, cada músculo se trabaja 2 veces por
  * semana con 5-6 series cada vez. Antes eran parejas (pecho y bíceps…) con 13
  * series de pecho seguidas un solo día: pasadas unas 10-11 series del mismo músculo
  * en una sesión, las siguientes apenas suman (Pelland et al., Sports Medicine 2026),
@@ -22,7 +23,7 @@ package com.alejandro.appgym.data
 object SeedData {
 
     /** Sube este número para que la app sustituya los planes por una versión nueva. */
-    const val VERSION = 10
+    const val VERSION = 11
 
     data class Item(
         val exerciseId: String,
@@ -37,16 +38,19 @@ object SeedData {
          * en la sesión siguiente; si falta, es una lesión o una semana de agujetas.
          */
         val kg: Double = 0.0,
+        /** Un truco para hacerlo bien. Se lee entre series: que quepa en una línea. */
         val note: String = ""
     )
 
     data class Plan(
         val key: String,
         val name: String,
-        /** Qué se trabaja, en una línea. */
+        /** Qué más se trabaja, aparte de lo que dice el nombre. */
         val focus: String,
         val accent: Int,
-        val items: List<Item>
+        val items: List<Item>,
+        /** Cómo se llamaba en versiones anteriores: la que ya está en el móvil cambia de nombre. */
+        val antes: String? = null
     ) {
         /**
          * Duración aproximada en minutos, redondeada a 5: cada serie cuenta su descanso
@@ -78,12 +82,9 @@ object SeedData {
         "Pierna A · salto", "Pierna B · core",
         // v7, por parejas de músculos
         "Pecho y bíceps", "Espalda y tríceps", "Pierna y glúteo", "Hombro y core"
-        // "Pierna A" (de la versión 5) ya no está en la lista: las versiones 6 y 7
-        // la retiraron, y ahora ese nombre es de una rutina actual.
+        // Torso A, Pierna A, Torso B y Pierna B no van aquí: no se retiran, cambian de
+        // nombre (Plan.antes) y conservan lo que haya tocado cada uno.
     )
-
-    private const val CARDIO_SUAVE =
-        "Suave de verdad: deberías poder hablar. Suma gasto sin quitarte fuerzas para las pesas."
 
     val groups: List<PlanGroup> = listOf(
 
@@ -91,97 +92,93 @@ object SeedData {
             key = "recomp",
             name = "Grasa y tono",
             subtitle = "Elige la rutina cada día",
-            description = "Perder grasa, tonificar y ganar algo de músculo. Torso y pierna " +
-                "en dos versiones: cada día pulsa la marcada, que va alternando. Fuerza " +
-                "primero y cardio al final.",
+            description = "Perder grasa, tonificar y ganar algo de músculo.",
             accent = 0,
             days = listOf(
 
-                Plan("recomp", "Torso A", "Pecho, espalda y hombro · más empuje", 1, listOf(
+                Plan("recomp", "Pecho y espalda", "También hombro y brazos", 1, antes = "Torso A", items = listOf(
                     Item("press_de_pecho_en_maquina", 3, 10, rest = 120, kg = 30.0,
-                        note = "El principal del día. Baja en dos segundos."),
+                        note = "Baja en dos segundos."),
                     Item("jalon_al_pecho_agarre_ancho", 3, 12, rest = 120, kg = 30.0,
-                        note = "Lleva la barra al pecho, no a la nuca."),
+                        note = "La barra, al pecho."),
                     Item("press_inclinado_con_mancuernas", 3, 12, rest = 90, kg = 8.0),
                     Item("remo_en_polea_sentado", 3, 12, rest = 90, kg = 25.0,
-                        note = "Tira con los codos, no con las manos."),
+                        note = "Tira con los codos."),
                     Item("elevacion_lateral_con_mancuernas", 3, 15, rest = 60, kg = 4.0,
-                        note = "Lo que da la forma al hombro. Poco peso, sin balancear."),
+                        note = "Poco peso, sin balancear."),
                     Item("extension_sobre_la_cabeza_con_cuerda", 2, 12, rest = 60, kg = 12.5,
-                        note = "Con los brazos por encima de la cabeza el tríceps crece más."),
+                        note = "Codos quietos, junto a la cabeza."),
                     Item("curl_inclinado_con_mancuernas", 2, 12, rest = 60, kg = 6.0),
                     Item("rotacion_externa_en_polea", 2, 15, rest = 45, kg = 2.5,
-                        note = "Codo pegado al costado, un brazo y luego el otro. Es para cuidar el " +
-                            "hombro: ligero y despacio."),
+                        note = "Codo al costado, un brazo cada vez."),
                     Item("andar_en_cinta", 1, 0, minutes = 10, rest = 0,
-                        note = "Inclinación al 8-12 % y paso rápido. $CARDIO_SUAVE")
+                        note = "Inclinación 8-12 %, paso rápido.")
                 )),
 
-                Plan("recomp", "Pierna A", "Cuádriceps, gemelo y abdomen", 6, listOf(
+                Plan("recomp", "Pierna y abdomen", "Cuádriceps, femoral y gemelo", 6, antes = "Pierna A", items = listOf(
                     Item("prensa_de_piernas", 3, 10, rest = 120, kg = 60.0,
-                        note = "El principal del día. Rodillas en la línea de los pies."),
+                        note = "Rodillas en línea con los pies."),
                     Item("extension_de_cuadriceps", 3, 12, rest = 75, kg = 25.0),
-                    Item("curl_femoral_sentado", 3, 12, rest = 75, kg = 20.0,
-                        note = "Sentado trabaja más el femoral que tumbado."),
+                    Item("curl_femoral_sentado", 3, 12, rest = 75, kg = 20.0),
                     Item("elevacion_de_gemelos_de_pie", 3, 15, rest = 60, kg = 40.0,
                         note = "Baja del todo y sube del todo."),
                     Item("crunch_en_maquina", 3, 15, rest = 60, kg = 20.0),
                     Item("abductores_en_maquina", 2, 15, rest = 45, kg = 30.0),
                     Item("bicicleta_estatica", 1, 0, minutes = 12, rest = 0,
-                        note = "Muy suave: las piernas ya han trabajado.")
+                        note = "Muy suave.")
                 )),
 
-                Plan("recomp", "Torso B", "Espalda, hombro y brazos · más tirón", 2, listOf(
+                Plan("recomp", "Hombro y espalda", "También pecho y brazos", 2, antes = "Torso B", items = listOf(
                     Item("remo_iso_lateral_en_maquina", 3, 10, rest = 120, kg = 20.0,
-                        note = "El principal del día. Tira con el codo hacia atrás."),
+                        note = "Lleva los codos hacia atrás."),
                     Item("press_de_hombro_en_maquina", 3, 10, rest = 120, kg = 15.0),
-                    Item("jalon_agarre_supino", 3, 12, rest = 90, kg = 25.0),
+                    Item("jalon_agarre_supino", 3, 12, rest = 90, kg = 25.0,
+                        note = "Palmas hacia ti."),
                     Item("contractor_de_pecho_peck_deck", 3, 15, rest = 75, kg = 20.0,
-                        note = "Aprieta un segundo con los brazos cerrados."),
+                        note = "Aprieta un segundo al cerrar."),
                     Item("elevacion_en_plano_escapular", 2, 15, rest = 60, kg = 4.0,
-                        note = "Como la lateral, pero con los brazos un poco adelantados: más " +
-                            "cómodo para el hombro."),
+                        note = "Brazos un poco hacia delante."),
                     Item("face_pull", 3, 15, rest = 60, kg = 10.0,
-                        note = "Cuida el hombro. Poco peso, abre bien los codos y junta las paletillas."),
+                        note = "Abre los codos, junta las paletillas."),
                     Item("extension_de_triceps_con_cuerda", 2, 12, rest = 60, kg = 12.5,
-                        note = "Con la misma cuerda del ejercicio anterior."),
+                        note = "Con la misma cuerda de antes."),
                     Item("curl_martillo", 2, 12, rest = 60, kg = 8.0),
-                    Item("escaladora", 1, 0, minutes = 10, rest = 0, note = CARDIO_SUAVE)
+                    Item("escaladora", 1, 0, minutes = 10, rest = 0,
+                        note = "Suave: que puedas hablar.")
                 )),
 
-                Plan("recomp", "Pierna B", "Glúteo, femoral y abdomen", 7, listOf(
+                Plan("recomp", "Glúteo y pierna", "Femoral, gemelo y abdomen", 7, antes = "Pierna B", items = listOf(
                     Item("peso_muerto_rumano_con_mancuernas", 3, 10, rest = 120, kg = 10.0,
-                        note = "El principal del día. Cadera atrás y espalda recta: lo notas detrás del muslo."),
+                        note = "Cadera atrás y espalda recta."),
                     Item("sentadilla_goblet", 3, 12, rest = 90, kg = 12.0,
-                        note = "Una mancuerna pegada al pecho. Baja hasta donde mantengas la espalda recta."),
+                        note = "Mancuerna al pecho, espalda recta."),
                     Item("empuje_de_cadera_con_barra", 3, 12, rest = 90, kg = 30.0,
-                        note = "El hip thrust. La barra vacía son 20 kg. Aprieta el glúteo arriba sin " +
-                            "arquear la espalda. Si hay máquina para esto, mejor."),
+                        note = "Barra sola: 20 kg. No arquees la espalda."),
                     Item("curl_femoral_tumbado", 3, 12, rest = 75, kg = 20.0),
                     Item("gemelos_en_prensa", 3, 15, rest = 60, kg = 40.0),
                     Item("pallof_press", 3, 12, rest = 45, kg = 7.5,
-                        note = "Que la polea no te gire. Es abdomen de verdad."),
+                        note = "Que la polea no te gire."),
                     Item("eliptica", 1, 0, minutes = 12, rest = 0,
-                        note = "Muy suave: las piernas ya han trabajado.")
+                        note = "Muy suave.")
                 )),
 
-                Plan("recomp", "Cuerpo entero", "Para días con poco tiempo · 45 min", 3, listOf(
+                Plan("recomp", "Cuerpo entero", "Para días con poco tiempo", 3, listOf(
                     Item("prensa_de_piernas", 3, 12, rest = 90, kg = 50.0),
                     Item("press_de_pecho_en_maquina", 3, 12, rest = 90, kg = 25.0),
                     Item("jalon_al_pecho_agarre_ancho", 3, 12, rest = 90, kg = 25.0),
                     Item("curl_femoral_sentado", 3, 12, rest = 60, kg = 20.0),
                     Item("remo_en_polea_sentado", 3, 12, rest = 60, kg = 20.0,
-                        note = "Tira con los codos, no con las manos."),
+                        note = "Tira con los codos."),
                     Item("crunch_en_maquina", 3, 15, rest = 45, kg = 20.0),
                     Item("bicicleta_estatica", 1, 0, minutes = 10, rest = 0,
-                        note = "Intervalos: 40 s fuerte y 40 s suave. Aquí sí toca apretar.")
+                        note = "40 s fuerte y 40 s suave.")
                 )),
 
-                Plan("recomp", "Cardio", "Solo cardio suave · 40 min", 4, listOf(
+                Plan("recomp", "Cardio", "Suave, sin pesas", 4, listOf(
                     Item("andar_en_cinta", 1, 0, minutes = 25, rest = 0,
-                        note = "Inclinación al 10 %. " + CARDIO_SUAVE),
+                        note = "Inclinación 10 %. Que puedas hablar."),
                     Item("bicicleta_estatica", 1, 0, minutes = 15, rest = 0,
-                        note = "Mismo ritmo cómodo. Si la máquina está ocupada, cámbiala.")
+                        note = "Al mismo ritmo.")
                 ))
             )
         )

@@ -163,27 +163,27 @@ class MusculosTest {
 
     @Test
     fun `cada rutina del plan se dibuja por el lado que la ensena`() {
-        // Las A de frente y las B de espaldas: así los botones se distinguen.
-        assertEquals(Cuerpo.Lado.DELANTE, Cuerpo.ladoPrincipal(deRutina("Torso A")))
-        assertEquals(Cuerpo.Lado.DETRAS, Cuerpo.ladoPrincipal(deRutina("Torso B")))
-        assertEquals(Cuerpo.Lado.DELANTE, Cuerpo.ladoPrincipal(deRutina("Pierna A")))
-        assertEquals(Cuerpo.Lado.DETRAS, Cuerpo.ladoPrincipal(deRutina("Pierna B")))
+        // Una de cada par de frente y la otra de espaldas: así los botones se distinguen.
+        assertEquals(Cuerpo.Lado.DELANTE, Cuerpo.ladoPrincipal(deRutina("Pecho y espalda")))
+        assertEquals(Cuerpo.Lado.DETRAS, Cuerpo.ladoPrincipal(deRutina("Hombro y espalda")))
+        assertEquals(Cuerpo.Lado.DELANTE, Cuerpo.ladoPrincipal(deRutina("Pierna y abdomen")))
+        assertEquals(Cuerpo.Lado.DETRAS, Cuerpo.ladoPrincipal(deRutina("Glúteo y pierna")))
         assertTrue("El cardio también enseña algo", deRutina("Cardio").isNotEmpty())
     }
 
     @Test
     fun `la rutina cuenta las series de cada grupo`() {
-        val torsoA = deRutina("Torso A")
-        assertEquals(6, torsoA["Pecho"])
-        assertEquals(6, torsoA["Espalda"])
-        assertNull("El cardio no cuenta si hay fuerza", torsoA["Cuádriceps"])
+        val series = deRutina("Pecho y espalda")
+        assertEquals(6, series["Pecho"])
+        assertEquals(6, series["Espalda"])
+        assertNull("El cardio no cuenta si hay fuerza", series["Cuádriceps"])
     }
 
     @Test
     fun `los grupos de apoyo existen y el plan no trabaja ninguno como principal`() {
         // Si un grupo del plan acabara en DE_APOYO, dejaría de avisarse cuando falta.
         assertTrue(Musculos.GRUPOS.containsAll(Musculos.DE_APOYO))
-        listOf("Torso A", "Pierna A", "Torso B", "Pierna B").forEach { rutina ->
+        SeedData.plans.map { it.name }.filter { it != "Cardio" }.forEach { rutina ->
             val deApoyo = deRutina(rutina).keys.filter { it in Musculos.DE_APOYO }
             assertTrue("«$rutina» trabaja $deApoyo como principal", deApoyo.isEmpty())
         }

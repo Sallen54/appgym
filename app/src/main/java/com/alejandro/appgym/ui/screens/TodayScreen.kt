@@ -2,6 +2,7 @@ package com.alejandro.appgym.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,7 +77,6 @@ import com.alejandro.appgym.ui.Routes
 import com.alejandro.appgym.ui.components.EmptyState
 import com.alejandro.appgym.ui.components.ExerciseThumb
 import com.alejandro.appgym.ui.components.Gutter
-import com.alejandro.appgym.ui.components.ProgressRing
 import com.alejandro.appgym.ui.components.SectionTitle
 import com.alejandro.appgym.ui.components.SiluetaRutina
 import com.alejandro.appgym.ui.theme.Control
@@ -165,15 +165,20 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
             TiraDeDias(
                 seleccionado = state.date,
                 marcas = marcas,
+                // Entrenando sobra: es sitio que le hace falta al ejercicio.
+                conResumen = state.isEmpty,
                 onSelect = vm::selectDate,
                 onCalendario = { showCalendar = true }
             )
         }
 
         /* ---------------- Resumen ---------------- */
+        // Lo justo: con la rutina abierta, el primer ejercicio tiene que verse entero con su
+        // botón de marcar, sin desplazar.
         if (!state.isEmpty) {
-            item { Spacer(Modifier.height(16.dp)) }
+            item { Spacer(Modifier.height(12.dp)) }
             item { ResumenSesion(state.doneSets, state.totalSets, state.totalVolume) }
+            item { Spacer(Modifier.height(14.dp)) }
         }
 
         /* ---------------- En casa ---------------- */
@@ -187,19 +192,6 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
         }
 
         /* ---------------- Ejercicios ---------------- */
-        if (!state.isEmpty) {
-            item {
-                SectionTitle(if (state.date == LocalDate.now()) "Sesión de hoy" else "Sesión del día") {
-                    Text(
-                        "Consejos",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accent,
-                        modifier = Modifier.clickable { nav.navigate(Routes.PLAN) }
-                    )
-                }
-            }
-        }
-
         items(state.blocks, key = { it.exerciseId }) { block ->
             TarjetaEjercicio(
                 block = block,
@@ -238,24 +230,31 @@ fun TodayScreen(vm: GymViewModel, nav: NavHostController) {
         } else if (state.isEmpty) {
             // Sin días fijos: se elige la rutina del plan que apetezca hoy.
             val delPlan = SeedData.groupOf(planActivo)?.days.orEmpty()
-                .mapNotNull { p -> routines.firstOrNull { it.name == p.name }?.let { it to p } }
+                .mapNotNull { p ->
+                    // Con clave de plan: puede haber una hecha a mano que se llame igual.
+                    routines.firstOrNull { it.name == p.name && it.planKey.isNotBlank() }?.let { it to p }
+                }
             val propias = routines.filter { it.planKey.isBlank() }
             val dia = state.date.toEpochDay()
 
             if (delPlan.isNotEmpty()) item {
                 SelectorRutinas(
                     opciones = delPlan.map { (rutina, plan) ->
+                        // Por id además de por título: al cambiar de nombre una rutina, los
+                        // días ya hechos conservan el título de entonces.
                         val ultima = sesiones
-                            .filter { it.title == rutina.name && !it.restDay && it.date < dia }
+                            .filter { it.routineId == rutina.id || it.title == rutina.name }
+                            // Con alguna serie hecha: abrirla solo para mirar no cuenta.
+                            .filter { it.date < dia && it.date in marcas.gym }
                             .maxOfOrNull { it.date }
                         OpcionRutina(
                             id = rutina.id,
                             nombre = rutina.name,
-                            minutos = plan.minutos,
                             musculos = Musculos.deRutina(plan.items.map { it.exerciseId to it.sets }),
                             haceDias = ultima?.let { dia - it }
                         )
                     },
+                    esHoy = state.date == LocalDate.now(),
                     onElegir = { vm.startFromRoutine(it) }
                 )
             }
@@ -443,45 +442,49 @@ private fun TiempoPill(sesion: WorkoutSession?, accent: Color, onClick: () -> Un
     }
 }
 
+/** Por dónde va la sesión: una línea y una barra. Los kilos, cuando ya hay alguno. */
 @Composable
 private fun ResumenSesion(hechas: Int, total: Int, volumen: Double) {
-    val progreso = if (total == 0) 0f else hechas.toFloat() / total
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = Surface1,
-        modifier = Modifier
+    val progreso by animateFloatAsState(
+        if (total == 0) 0f else hechas.toFloat() / total, tween(600), label = "sesion"
+    )
+    Column(
+        Modifier
             .fillMaxWidth()
             .padding(horizontal = Gutter)
     ) {
-        Row(
-            Modifier.padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ProgressRing(progreso)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (total > 0 && hechas == total) "Sesión completada" else "$hechas de $total series",
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            if (volumen > 0) {
                 Text(
-                    mensajeSesion(progreso, total),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    "$hechas de $total series · ${volumen.volumeShort()} kg movidos",
-                    style = MaterialTheme.typography.bodyLarge,
+                    "${volumen.volumeShort()} kg movidos",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
             }
         }
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(Pill)
+                .background(Outline)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(progreso.coerceIn(0f, 1f))
+                    .height(5.dp)
+                    .clip(Pill)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+        }
     }
-}
-
-private fun mensajeSesion(progreso: Float, total: Int): String = when {
-    total == 0 -> "Sin series todavía"
-    progreso >= 1f -> "Sesión completada"
-    progreso >= 0.5f -> "Buena sesión, sigue así"
-    progreso > 0f -> "Ya has empezado"
-    else -> "Cuando quieras"
 }
 
 /* ------------------------------------------------------------------ */
@@ -875,7 +878,7 @@ private fun SerieActiva(
             if (porMancuerna) {
                 Spacer(Modifier.height(9.dp))
                 Text(
-                    "Apunta el peso de una mancuerna",
+                    "Peso de una mancuerna",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextTertiary
                 )
@@ -1135,12 +1138,6 @@ private fun DialogoAlternativas(
                         color = TextSecondary
                     )
                 } else {
-                    Text(
-                        "Trabajan lo mismo. Las series que te faltan pasan al nuevo, con su peso.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextTertiary
-                    )
-                    Spacer(Modifier.height(12.dp))
                     alternativas.forEach { alt ->
                         Row(
                             Modifier
@@ -1187,8 +1184,6 @@ private fun DialogoAlternativas(
 data class OpcionRutina(
     val id: Long,
     val nombre: String,
-    /** Duración aproximada. */
-    val minutos: Int,
     /** Series por grupo que trabaja, para la silueta del botón. */
     val musculos: Map<String, Int>,
     /** Días desde la última vez que se hizo. Null si nunca. */
@@ -1196,17 +1191,19 @@ data class OpcionRutina(
 )
 
 /**
- * "En el gym": las rutinas del plan como botones. No hay días fijos;
- * se marca la de fuerza que más tiempo lleva sin hacerse, que suele ser la que
- * tiene el músculo más descansado.
+ * "En el gym": las rutinas del plan como botones, para elegir de un vistazo y sin leer:
+ * nombre, silueta y nada más. No hay días fijos; se marca con «Te toca» la de fuerza que
+ * más tiempo lleva sin hacerse, que suele ser la que tiene el músculo más descansado.
  */
 @Composable
 private fun SelectorRutinas(
     opciones: List<OpcionRutina>,
+    /** En otros días se apunta lo ya hecho: ahí no toca nada. */
+    esHoy: Boolean,
     onElegir: (Long) -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val sugerida = opciones
+    val sugerida = if (!esHoy) null else opciones
         .filter { it.nombre != "Cardio" && it.nombre != "Cuerpo entero" }
         .maxByOrNull { it.haceDias ?: Long.MAX_VALUE }
         ?.id
@@ -1224,13 +1221,7 @@ private fun SelectorRutinas(
     ) {
         Column {
             TituloLugar("En el gym", accent)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Torso: pecho, espalda, hombro y brazos. Pierna: piernas, glúteo y abdomen.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary
-            )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             opciones.chunked(2).forEachIndexed { fila, par ->
                 if (fila > 0) Spacer(Modifier.height(8.dp))
                 // Misma altura para los dos botones aunque un nombre ocupe dos líneas.
@@ -1285,23 +1276,20 @@ private fun BotonRutina(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                "${opcion.minutos} min",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextTertiary
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                when (val d = opcion.haceDias) {
-                    null -> "Sin hacer aún"
-                    0L -> "Hecha hoy"
-                    1L -> "Hace 1 día"
-                    else -> "Hace $d días"
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = if (destacada) accent else TextSecondary
-            )
+            val cuando = when {
+                destacada -> "Te toca"
+                opcion.haceDias == null -> null
+                opcion.haceDias == 1L -> "Hace 1 día"
+                else -> "Hace ${opcion.haceDias} días"
+            }
+            if (cuando != null) {
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    cuando,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (destacada) accent else TextTertiary
+                )
+            }
         }
         Spacer(Modifier.width(6.dp))
         // Qué trabaja, de un vistazo: la misma silueta que el mapa de Progreso.
@@ -1310,24 +1298,24 @@ private fun BotonRutina(
 }
 
 /**
- * Qué toca hoy en este ejercicio, con etiquetas (series, repeticiones, peso y cuánto
- * cambia), y debajo el porqué en una frase normal. Sustituye a una línea tipo
- * "La última vez: 12 kg × 12, 12, 12" que no se entendía.
+ * Qué toca hoy en este ejercicio: series, repeticiones y peso en grande y, debajo, una
+ * línea con la última vez y otra con un truco. Entre series no se lee más. El porqué de
+ * los kilos sale al tocar.
  */
 @Composable
 private fun BloqueObjetivo(objetivo: Objetivo, cardio: Boolean, sinCarga: Boolean) {
     val s = objetivo.sugerencia
     val accent = MaterialTheme.colorScheme.primary
+    var porQue by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(Surface2)
+            .then(if (cardio) Modifier else Modifier.clickable { porQue = !porQue })
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         if (!cardio) {
-            Text("Hoy toca", style = MaterialTheme.typography.labelMedium, color = TextTertiary)
-            Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth()) {
                 DatoObjetivo("Series", "${objetivo.series}", Modifier.weight(0.8f))
                 DatoObjetivo("Repeticiones", s.rangoTexto, Modifier.weight(1.3f))
@@ -1340,36 +1328,36 @@ private fun BloqueObjetivo(objetivo: Objetivo, cardio: Boolean, sinCarga: Boolea
                         else -> "A probar"
                     },
                     modifier = Modifier.weight(1.1f),
+                    // Solo si cambia: «igual» era una palabra más que leer.
                     nota = when {
-                        s.primeraVez && s.kg > 0 -> "referencia"
                         cambio == null -> null
                         cambio > 0.01 -> "+${cambio.weightText()} kg"
                         cambio < -0.01 -> "−${(-cambio).weightText()} kg"
-                        else -> "igual"
+                        else -> null
                     },
                     notaColor = if (cambio != null && cambio > 0.01) accent else TextTertiary
                 )
             }
-            Box(
-                Modifier
-                    .padding(vertical = 10.dp)
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Outline)
-            )
-            Text(s.motivo, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (porQue) s.motivo else s.breve,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    if (porQue) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    if (porQue) "Ocultar el porqué" else "Ver el porqué",
+                    tint = TextTertiary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
         if (objetivo.nota.isNotBlank()) {
-            if (!cardio) Spacer(Modifier.height(6.dp))
+            if (!cardio) Spacer(Modifier.height(4.dp))
             Text(objetivo.nota, style = MaterialTheme.typography.bodyMedium, color = TextTertiary)
-        }
-        if (objetivo.descanso > 0 && !cardio) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Descansa ${textoDescanso(objetivo.descanso)} entre series.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextTertiary
-            )
         }
     }
 }
@@ -1395,12 +1383,4 @@ private fun DatoObjetivo(
             )
         }
     }
-}
-
-/** 45 -> "45 segundos", 60 -> "1 minuto", 90 -> "minuto y medio", 120 -> "2 minutos". */
-private fun textoDescanso(segundos: Int): String = when {
-    segundos == 60 -> "1 minuto"
-    segundos == 90 -> "minuto y medio"
-    segundos > 60 && segundos % 60 == 0 -> "${segundos / 60} minutos"
-    else -> "$segundos segundos"
 }

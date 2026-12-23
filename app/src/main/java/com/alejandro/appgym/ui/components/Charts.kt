@@ -4,19 +4,16 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -28,57 +25,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.alejandro.appgym.ui.theme.Outline
-import com.alejandro.appgym.ui.theme.TextPrimary
 import com.alejandro.appgym.ui.theme.TextTertiary
 import com.alejandro.appgym.ui.theme.Volt
 import com.alejandro.appgym.ui.theme.WeekRamp
 import kotlin.math.max
-
-/**
- * Anillo de progreso de la sesión. Grosor 6, extremo redondeado y el porcentaje dentro.
- */
-@Composable
-fun ProgressRing(
-    progress: Float,
-    modifier: Modifier = Modifier,
-    size: Int = 56,
-    accent: Color = Volt
-) {
-    val animado by animateFloatAsState(progress.coerceIn(0f, 1f), tween(600), label = "ring")
-
-    Box(modifier.size(size.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxWidth().height(size.dp)) {
-            val grosor = 6.dp.toPx()
-            val inset = grosor / 2f
-            drawArc(
-                color = Outline,
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = Size(this.size.width - grosor, this.size.height - grosor),
-                style = Stroke(width = grosor)
-            )
-            if (animado > 0f) {
-                drawArc(
-                    color = accent,
-                    startAngle = -90f,
-                    sweepAngle = 360f * animado,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = Size(this.size.width - grosor, this.size.height - grosor),
-                    style = Stroke(width = grosor, cap = StrokeCap.Round)
-                )
-            }
-        }
-        Text(
-            "${(animado * 100).toInt()}%",
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = TextPrimary
-        )
-    }
-}
 
 /**
  * Barras semanales. Sin pista de fondo: cada barra toma un color de la rampa según su

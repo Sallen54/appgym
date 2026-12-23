@@ -26,8 +26,8 @@ class MarcasTest {
     fun `gym es un dia con alguna serie hecha`() {
         val marcas = Marcas.de(
             sesiones = listOf(
-                WorkoutSession(id = 1, date = dia(0), title = "Torso A"),
-                WorkoutSession(id = 2, date = dia(1), title = "Pierna A"),        // abierta y sin hacer
+                WorkoutSession(id = 1, date = dia(0), title = "Pecho y espalda"),
+                WorkoutSession(id = 2, date = dia(1), title = "Pierna y abdomen"),        // abierta y sin hacer
                 WorkoutSession(id = 3, date = dia(2), title = "Descanso", restDay = true)
             ),
             series = listOf(serie(1, false), serie(1, true), serie(2, false)),

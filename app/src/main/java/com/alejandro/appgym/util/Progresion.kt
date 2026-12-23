@@ -26,6 +26,9 @@ object Progresion {
         val kg: Double,
         val repsMin: Int,
         val repsMax: Int,
+        /** Una línea para leerla entre series: «La última vez: 12 con 30 kg». */
+        val breve: String,
+        /** El porqué entero, para quien lo quiera. */
         val motivo: String,
         /** True si sube el peso respecto a la última vez. */
         val sube: Boolean = false,
@@ -60,6 +63,12 @@ object Progresion {
             iguales -> "La última vez hiciste $series de ${reps.first()} con ${peso.weightText()} kg."
             else -> "La última vez, con ${peso.weightText()} kg, hiciste ${lista(reps)}."
         }
+    }
+
+    /** Lo mismo en una línea: «La última vez: 12 con 30 kg», «…: 12, 11 y 10 con 30 kg». */
+    private fun ultimaVezBreve(peso: Double, reps: List<Int>): String {
+        val cuantas = if (reps.distinct().size == 1) "${reps.first()}" else lista(reps)
+        return "La última vez: $cuantas" + if (peso > 0) " con ${peso.weightText()} kg" else ""
     }
 
     /** 12, 11 y 10 */
@@ -151,6 +160,11 @@ object Progresion {
                 repsMin = min,
                 repsMax = objetivo,
                 primeraVez = true,
+                breve = when {
+                    pesoInicial > 0 -> "Primera vez: ajusta tú el peso"
+                    ejercicio?.equipment == "Peso corporal" -> "Primera vez: haz las que puedas"
+                    else -> "Primera vez: busca tu peso"
+                },
                 motivo = when {
                     pesoInicial > 0 ->
                         "Primera vez: ${pesoInicial.weightText()} kg es una referencia. Ajústalo en la " +
@@ -171,6 +185,7 @@ object Progresion {
         val peor = repsHechas.min()
         val todasLasSeries = deTrabajo.size >= series
         val antes = ultimaVez(peso, repsHechas)
+        val breve = ultimaVezBreve(peso, repsHechas)
 
         // Ejercicios sin carga (flexiones, elevación de piernas): se progresa en reps.
         if (peso <= 0.0) {
@@ -179,6 +194,7 @@ object Progresion {
                 repsMin = min,
                 repsMax = objetivo,
                 pesoAnterior = 0.0,
+                breve = breve,
                 motivo = if (todasLasSeries && peor >= objetivo)
                     "$antes Las completaste todas: hazlas más lentas para que cuesten más."
                 else "$antes Hoy intenta sacar alguna más."
@@ -203,6 +219,7 @@ object Progresion {
                 repsMax = objetivo,
                 vuelta = true,
                 pesoAnterior = peso,
+                breve = "Tras $semanas semanas, algo menos de peso",
                 motivo = "Hace $semanas semanas que no lo haces (la última vez, " +
                     "${peso.weightText()} kg). Hoy algo menos para volver con calma; " +
                     "en unas sesiones estarás donde lo dejaste."
@@ -220,6 +237,7 @@ object Progresion {
                     repsMin = min,
                     repsMax = objetivo,
                     pesoAnterior = peso,
+                    breve = breve,
                     motivo = "$antes Era demasiado peso: hoy baja a ${justo.weightText()} kg y " +
                         "busca llegar a $min."
                 )
@@ -237,6 +255,7 @@ object Progresion {
                     repsMin = objetivo,
                     repsMax = peor,
                     pesoAnterior = peso,
+                    breve = breve,
                     motivo = "$antes El siguiente peso sería demasiado de golpe: sigue con este y hazlas " +
                         "más despacio, o pon uno intermedio si lo hay."
                 )
@@ -247,6 +266,7 @@ object Progresion {
                 repsMax = objetivo,
                 sube = true,
                 pesoAnterior = peso,
+                breve = breve,
                 motivo = "$antes Las completaste todas, así que hoy subes a ${nuevo.weightText()} kg. " +
                     "Con más peso es normal hacer menos: con llegar a $esperadas, bien."
             )
@@ -260,6 +280,7 @@ object Progresion {
                 repsMin = peor + 1,
                 repsMax = meta,
                 pesoAnterior = peso,
+                breve = breve,
                 motivo = "$antes Pasar a ${nuevo.weightText()} kg es un salto grande, así que hoy " +
                     "repite peso y haz alguna más" +
                     if (subira) ": cuando llegues a $meta en todas, subes." else ", despacio."
@@ -271,6 +292,7 @@ object Progresion {
             repsMin = minOf(min, peor + 1),
             repsMax = objetivo,
             pesoAnterior = peso,
+            breve = breve,
             motivo = "$antes Hoy el mismo peso: intenta sacar alguna repetición más."
         )
     }
